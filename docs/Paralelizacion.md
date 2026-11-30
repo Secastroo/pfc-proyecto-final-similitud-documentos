@@ -75,3 +75,5 @@ Responda cada punto con los números de sus tablas a la vista:
 
 La fracción secuencial que entra en la ley de Amdahl no se supone: se mide.
 Diga de dónde sacó la suya.
+
+ENCARGADO: Santiago Velandia

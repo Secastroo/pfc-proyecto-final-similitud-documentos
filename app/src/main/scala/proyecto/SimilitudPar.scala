@@ -34,8 +34,7 @@ object SimilitudPar {
     def aux(entradas: List[(Fragmento, Set[Int])], acc: Indice): Indice={
       entradas match {
         case Nil => acc
-        case (g, docs) :: resto => aux(resto, acc + (g -> acc.getOrElse(g, Set.empty[Int]++ docs)))
-      }
+        case (g, docs) :: resto => aux(resto, acc + (g -> (acc.getOrElse(g, Set.empty[Int]) ++ docs)))      }
     }
     aux(i2.toList, i1)
   }

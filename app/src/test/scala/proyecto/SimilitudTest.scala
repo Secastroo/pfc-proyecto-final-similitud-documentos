@@ -340,13 +340,6 @@ class SimilitudTest extends AnyFunSuite {
   /** Un fragmento escrito como "a b c". */
   def ixfr(f: String): Fragmento = f.split(" ").toVector
 
-  /** Huella calculada sin usar las funciones de otros integrantes. */
-  def ixHuellaLocal(d: Documento, k: Int): Huella =
-    d._2.sliding(k).filter(_.length == k).map(_.toVector).toSet
-
-  def ixHuellasLocales(c: Corpus, k: Int): Vector[Huella] =
-    c.map(ixHuellaLocal(_, k))
-
   // --- indiceInvertido -------------------------------------------------------
 
   test("indiceInvertido: sin huellas el índice es vacío") {
@@ -374,7 +367,7 @@ class SimilitudTest extends AnyFunSuite {
   }
 
   test("indiceInvertido: g está en la huella i si y solo si i está en idx(g)") {
-    val hs = ixHuellasLocales(corpusAlAzar(25, 50, 10), 2)
+    val hs = huellas(corpusAlAzar(25, 50, 10), 2)
     val idx = indiceInvertido(hs)
     val todosLosFragmentos = hs.flatten.toSet
     assert(idx.keySet == todosLosFragmentos)
@@ -410,7 +403,7 @@ class SimilitudTest extends AnyFunSuite {
   }
 
   test("parejasCandidatas: son exactamente las parejas con huellas que se intersectan") {
-    val hs = ixHuellasLocales(corpusAlAzar(30, 40, 20), 3)
+    val hs = huellas(corpusAlAzar(30, 40, 20), 3)
     val esperado = (for {
       i <- hs.indices
       j <- i + 1 until hs.length

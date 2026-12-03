@@ -24,14 +24,21 @@ object SimilitudPar {
    * resuelve secuencialmente, y por encima se parte en dos mitades que se
    * calculan en paralelo. El orden de las mediciones es el de `ps`.
    */
-  def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
-                     corte: Int): Vector[Medicion] = ???
+  def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja], corte: Int): Vector[Medicion] = ???
 
   /**
    * Une dos índices. Cuando un fragmento está en los dos, el conjunto
    * resultante es la unión de los dos conjuntos de documentos.
    */
-  def fusionar(i1: Indice, i2: Indice): Indice = ???
+  def fusionar(i1: Indice, i2: Indice): Indice = {
+    def aux(entradas: List[(Fragmento, Set[Int])], acc: Indice): Indice={
+      entradas match {
+        case Nil => acc
+        case (g, docs) :: resto => aux(resto, acc + (g -> acc.getOrElse(g, Set.empty[Int]++ docs)))
+      }
+    }
+    aux(i2.toList, i1)
+  }
 
   /**
    * Construye el índice de cada mitad en paralelo y los fusiona.
@@ -40,13 +47,22 @@ object SimilitudPar {
    * empieza en cero, así que sus documentos quedan desplazados respecto del
    * corpus completo, y nada en los tipos lo advierte.
    */
-  def indiceInvertidoPar(hs: Vector[Huella]): Indice = ???
+  def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+    //suma 'n' a todas las posiciones de un indice.
+    def desplazar(idx: Indice, n: Int): Indice =
+      idx.map{
+        case (g, docs) => (g, docs.map(d => d + n))
+      }
+    val  mitad = hs.length / 2
+    val (izq, der)= hs.splitAt(mitad)
+    // la mitad derecha se indexa desde cero, por eso se deplaza
+    val (iIzq, iDer) = parallel(indiceInvertido(izq), desplazar(indiceInvertido(der), mitad))
+    fusionar(iIzq, iDer)
+  }
 
   /** La solución directa, con las huellas y las comparaciones en paralelo. */
-  def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int,
-                         corte: Int): Vector[Medicion] = ???
+  def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int, corte: Int): Vector[Medicion] = ???
 
   /** La solución con índice, con las tres etapas en paralelo. */
-  def detectarConIndicePar(c: Corpus, k: Int, umbral: Double, p: Int,
-                           corte: Int): Vector[Medicion] = ???
+  def detectarConIndicePar(c: Corpus, k: Int, umbral: Double, p: Int, corte: Int): Vector[Medicion] = ???
 }

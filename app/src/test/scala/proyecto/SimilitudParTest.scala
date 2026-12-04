@@ -66,7 +66,51 @@ class SimilitudParTest extends AnyFunSuite {
 
 
   // INTEGRANTE 2
+  test("similitudesPar: sin parejas devuelve vacío") {
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b"), Vector("b", "c")),
+      Set(Vector("x", "y")))
+    assert(similitudesPar(hs, Vector(), 1) == Vector())
+    assert(similitudesPar(hs, Vector(), 10) == Vector())
+  }
 
+  test("similitudesPar: valores conocidos de las tres parejas con corte 1") {
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d")),
+      Set(Vector("b", "c"), Vector("c", "d"), Vector("d", "e"), Vector("e", "f")),
+      Set(Vector("x", "y")))
+    val ms = similitudesPar(hs, parejas(3), 1)
+    assert(ms.map(m => (m._1, m._2)) == Vector((0, 1), (0, 2), (1, 2)))
+    assert(math.abs(ms(0)._3 - 0.4) < 1e-9)
+    assert(ms(1)._3 == 0.0 && ms(2)._3 == 0.0)
+  }
+
+  test("similitudesPar: conserva el orden de las parejas que se le pasan") {
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d")),
+      Set(Vector("b", "c"), Vector("c", "d"), Vector("d", "e"), Vector("e", "f")),
+      Set(Vector("x", "y")))
+    val ps: Vector[Pareja] = Vector((1, 2), (0, 1), (0, 2))
+    val ms = similitudesPar(hs, ps, 1)
+    assert(ms.map(m => (m._1, m._2)) == ps)
+  }
+
+  test("similitudesPar: con corte 0 termina y da lo mismo que la secuencial") {
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d")),
+      Set(Vector("b", "c"), Vector("c", "d"), Vector("d", "e"), Vector("e", "f")),
+      Set(Vector("x", "y")))
+    assert(similitudesPar(hs, parejas(3), 0) == similitudes(hs, parejas(3)))
+  }
+
+  test("similitudesPar: da lo mismo que la secuencial con distintos cortes") {
+    val hs = huellas(corpusAlAzar(20, 50, 10), 2)
+    val ps = parejas(hs.length)
+    val esperado = similitudes(hs, ps)
+    assert(similitudesPar(hs, ps, 1) == esperado)
+    assert(similitudesPar(hs, ps, 10) == esperado)
+    assert(similitudesPar(hs, ps, 1000) == esperado)
+  }
 
   // INTEGRANTE 3
   /** Una huella a partir de fragmentos escritos como "a b c". */

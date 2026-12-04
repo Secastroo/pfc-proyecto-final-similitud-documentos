@@ -308,8 +308,7 @@ class SimilitudTest extends AnyFunSuite {
       Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d")),
       Set(),
       Set(Vector("b", "c"), Vector("c", "d"), Vector("d", "e"), Vector("e", "f")))
-    val vacia: Huella = Set()
-    val ms = similitudes(Vector(hs, vacia, hs), parejas(3))
+    val ms = similitudes(hs, parejas(3))
     assert(ms(0)._3 == 0.0 && ms(2)._3 == 0.0)
     assert(!ms.exists(_._3.isNaN))
   }

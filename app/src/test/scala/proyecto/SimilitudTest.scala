@@ -217,16 +217,6 @@ class SimilitudTest extends AnyFunSuite {
   }
   ///INTEGRANTE 2
 
-  /** Una huella a partir de fragmentos escritos como "a b c". */
-  def i2hu(fs: String*): Huella = fs.map(_.split(" ").toVector).toSet
-
-  /** Huella calculada sin usar las funciones de otros integrantes. */
-  def i2HuellaLocal(d: Documento, k: Int): Huella =
-    d._2.sliding(k).filter(_.length == k).map(_.toVector).toSet
-
-  def i2HuellasLocales(c: Corpus, k: Int): Vector[Huella] =
-    c.map(i2HuellaLocal(_, k))
-
   // --- jaccard ---------------------------------------------------------------
 
   test("jaccard: dos huellas vacías dan 0 y no NaN") {
@@ -235,24 +225,24 @@ class SimilitudTest extends AnyFunSuite {
   }
 
   test("jaccard: intersección 2 y unión 5 dan 0.4") {
-    val a = i2hu("a b", "b c", "c d")
-    val b = i2hu("b c", "c d", "d e", "e f")
+    val a: Huella = Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d"))
+    val b: Huella = Set(Vector("b", "c"), Vector("c", "d"), Vector("d", "e"), Vector("e", "f"))
     assert(math.abs(jaccard(a, b) - 0.4) < eps)
   }
 
   test("jaccard: es simétrica y el orden de los fragmentos no cuenta") {
-    val a = i2hu("a b", "b c", "c d")
-    val b = i2hu("c d", "z z", "a b")
+    val a: Huella = Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d"))
+    val b: Huella = Set(Vector("c", "d"), Vector("z", "z"), Vector("a", "b"))
     assert(jaccard(a, b) == jaccard(b, a))
     assert(math.abs(jaccard(a, b) - 0.5) < eps)
   }
 
   test("jaccard: un fragmento con las mismas palabras en otro orden es distinto") {
-    assert(jaccard(i2hu("a b"), i2hu("b a")) == 0.0)
+    assert(jaccard(Set(Vector("a", "b")), Set(Vector("b", "a"))) == 0.0)
   }
 
   test("jaccard: queda en [0, 1] y cumple la definición en corpus al azar") {
-    val hs = i2HuellasLocales(corpusAlAzar(20, 80, 10), 2)
+    val hs = huellas(corpusAlAzar(20, 80, 10), 2)
     val todas = for {a <- hs; b <- hs} yield (a, b)
     assert(todas.forall { case (a, b) =>
       val j = jaccard(a, b)
@@ -291,34 +281,41 @@ class SimilitudTest extends AnyFunSuite {
 
   // --- similitudes -----------------------------------------------------------
 
-  val i2h0: Huella = i2hu("a b", "b c", "c d")
-  val i2h1: Huella = i2hu("b c", "c d", "d e", "e f")
-  val i2h2: Huella = i2hu("x y")
-  val i2hv: Vector[Huella] = Vector(i2h0, i2h1, i2h2)
-
   test("similitudes: valores conocidos de las tres parejas") {
-    val ms = similitudes(i2hv, parejas(3))
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d")),
+      Set(Vector("b", "c"), Vector("c", "d"), Vector("d", "e"), Vector("e", "f")),
+      Set(Vector("x", "y")))
+    val ms = similitudes(hs, parejas(3))
     assert(ms.map(m => (m._1, m._2)) == Vector((0, 1), (0, 2), (1, 2)))
     assert(math.abs(ms(0)._3 - 0.4) < eps)
     assert(ms(1)._3 == 0.0 && ms(2)._3 == 0.0)
   }
 
   test("similitudes: conserva el orden de las parejas que se le pasan") {
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d")),
+      Set(Vector("b", "c"), Vector("c", "d"), Vector("d", "e"), Vector("e", "f")),
+      Set(Vector("x", "y")))
     val ps: Vector[Pareja] = Vector((1, 2), (0, 1), (0, 2))
-    val ms = similitudes(i2hv, ps)
+    val ms = similitudes(hs, ps)
     assert(ms.map(m => (m._1, m._2)) == ps)
     assert(ms(0)._3 == 0.0 && math.abs(ms(1)._3 - 0.4) < eps)
   }
 
   test("similitudes: una huella vacía da 0 con todas") {
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d")),
+      Set(),
+      Set(Vector("b", "c"), Vector("c", "d"), Vector("d", "e"), Vector("e", "f")))
     val vacia: Huella = Set()
-    val ms = similitudes(Vector(i2h0, vacia, i2h1), parejas(3))
+    val ms = similitudes(Vector(hs, vacia, hs), parejas(3))
     assert(ms(0)._3 == 0.0 && ms(2)._3 == 0.0)
     assert(!ms.exists(_._3.isNaN))
   }
 
   test("similitudes: cada valor coincide con jaccard de sus huellas") {
-    val hs = i2HuellasLocales(corpusAlAzar(25, 60, 8), 2)
+    val hs = huellas(corpusAlAzar(25, 60, 8), 2)
     val ms = similitudes(hs, parejas(hs.length))
     assert(ms.length == hs.length * (hs.length - 1) / 2)
     assert(ms.forall { case (i, j, s) => s == jaccard(hs(i), hs(j)) })
@@ -326,7 +323,7 @@ class SimilitudTest extends AnyFunSuite {
 
   test("similitudes: un documento copiado a medias queda muy por encima del azar") {
     val c = corpusConCopias(10, 200, 50, 1, 0.5)
-    val hs = i2HuellasLocales(c, 3)
+    val hs = huellas(c, 3)
     val ms = similitudes(hs, parejas(c.length))
     val mejor = ms.maxBy(_._3)
     assert((mejor._1, mejor._2) == ((0, 10)))

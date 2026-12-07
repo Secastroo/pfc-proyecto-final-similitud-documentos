@@ -24,7 +24,7 @@ object SimilitudPar {
    * resuelve secuencialmente, y por encima se parte en dos mitades que se
    * calculan en paralelo. El orden de las mediciones es el de `ps`.
    */
-  def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja], corte: Int): Vector[Medicion] ={
+  def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja], corte: Int): Vector[Medicion] = {
     // Con menos de dos parejas no hay nada que partir: sin esta guarda, un
     // corte menor o igual que cero partiría un vector de una pareja en uno
     // vacío y el mismo de una pareja, y la recursión no terminaría.
@@ -43,11 +43,13 @@ object SimilitudPar {
    * resultante es la unión de los dos conjuntos de documentos.
    */
   def fusionar(i1: Indice, i2: Indice): Indice = {
-    def aux(entradas: List[(Fragmento, Set[Int])], acc: Indice): Indice={
+    def aux(entradas: List[(Fragmento, Set[Int])], acc: Indice): Indice = {
       entradas match {
         case Nil => acc
-        case (g, docs) :: resto => aux(resto, acc + (g -> (acc.getOrElse(g, Set.empty[Int]) ++ docs)))      }
+        case (g, docs) :: resto => aux(resto, acc + (g -> (acc.getOrElse(g, Set.empty[Int]) ++ docs)))
+      }
     }
+
     aux(i2.toList, i1)
   }
 
@@ -61,19 +63,31 @@ object SimilitudPar {
   def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
     //suma 'n' a todas las posiciones de un indice.
     def desplazar(idx: Indice, n: Int): Indice =
-      idx.map{
+      idx.map {
         case (g, docs) => (g, docs.map(d => d + n))
       }
-    val  mitad = hs.length / 2
-    val (izq, der)= hs.splitAt(mitad)
+
+    val mitad = hs.length / 2
+    val (izq, der) = hs.splitAt(mitad)
     // la mitad derecha se indexa desde cero, por eso se deplaza
     val (iIzq, iDer) = parallel(indiceInvertido(izq), desplazar(indiceInvertido(der), mitad))
     fusionar(iIzq, iDer)
   }
 
   /** La solución directa, con las huellas y las comparaciones en paralelo. */
-  def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int, corte: Int): Vector[Medicion] = ???
+  def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int, corte: Int): Vector[Medicion] = {
+    val hs = huellasPar(c, k)
+    val ps = parejas(c.length)
+    ranking(similitudesPar(hs, ps, corte), umbral, p)
+  }
 
   /** La solución con índice, con las tres etapas en paralelo. */
-  def detectarConIndicePar(c: Corpus, k: Int, umbral: Double, p: Int, corte: Int): Vector[Medicion] = ???
+  def detectarConIndicePar(c: Corpus, k: Int, umbral: Double, p: Int, corte: Int): Vector[Medicion] = {
+    val hs = huellasPar(c, k)
+    val idx = indiceInvertidoPar(hs)
+    val ps = parejasCandidatas(idx)
+    ranking(similitudesPar(hs, ps, corte), umbral, p)
+  }
 }
+
+

@@ -63,8 +63,37 @@ class SimilitudParTest extends AnyFunSuite {
   }
 
   // INREGRANTE 1
+  test("huellasPar: un corpus vacío no tiene huellas") {
+    assert(huellasPar(Vector(), 3) == Vector())
+  }
 
+  test("huellasPar: con un solo documento sale su huella") {
+    val corpus: Corpus = Vector(("d", Vector("a", "b", "c", "d")))
+    assert(huellasPar(corpus, 2) ==
+      Vector(Set(Vector("a", "b"), Vector("b", "c"), Vector("c", "d"))))
+  }
 
+  test("huellasPar: con cinco documentos conserva el orden entre las dos mitades") {
+    // Las mitades son de dos y de tres documentos. Con palabras distintas, la
+    // huella de un documento de t palabras tiene t - 1 fragmentos con k = 2.
+    val corpus: Corpus = Vector(
+      ("d0", Vector("a", "b", "c", "d")),
+      ("d1", Vector("e", "f", "g")),
+      ("d2", Vector("h", "i")),
+      ("d3", Vector("j", "k", "l", "m", "n", "o")),
+      ("d4", Vector("p", "q", "r", "s", "t")))
+    assert(huellasPar(corpus, 2).map(h => h.size) == Vector(3, 2, 1, 5, 4))
+  }
+
+  test("huellasPar: da lo mismo que la secuencial en un corpus al azar") {
+    val corpus = corpusAlAzar(60, 80, 10)
+    assert((1 to 4).forall(k => huellasPar(corpus, k) == huellas(corpus, k)))
+  }
+
+  test("huellasPar: con k mayor que todos los documentos quedan huellas vacías") {
+    val corpus = corpusAlAzar(7, 20, 5)
+    assert(huellasPar(corpus, 100) == Vector.fill(7)(Set()))
+  }
   // INTEGRANTE 2
   test("similitudesPar: sin parejas devuelve vacío") {
     val hs: Vector[Huella] = Vector(

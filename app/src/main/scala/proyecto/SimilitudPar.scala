@@ -17,8 +17,13 @@ import Similitud._
 object SimilitudPar {
 
   /** Resume las dos mitades del corpus en paralelo. */
-  def huellasPar(c: Corpus, k: Int): Vector[Huella] = ???
-
+  def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
+    // Cada documento se resume sin mirar a los demás, así que las dos mitades del corpus son independientes y se calculan al mismo tiempo.
+    val (izquierda, derecha) = c.splitAt(c.length / 2)
+    val (hi, hd) = parallel(huellas(izquierda, k), huellas(derecha, k))
+    // Primero las de la izquierda y luego las de la derecha.
+    hi ++ hd
+  }
   /**
    * Dividir y vencer sobre el vector de parejas: por debajo de `corte` se
    * resuelve secuencialmente, y por encima se parte en dos mitades que se

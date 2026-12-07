@@ -289,7 +289,207 @@ $\forall a : P_f(a) == f(a)$.
 =======================================================================
 ## 1. `normalizar`, `fragmentos`, `huella` y `huellas` 
 
-_Pendiente: 
+## Procesamiento de documentos: normalizar, fragmentos, huella, huellas y huellasPar
+
+Aquí queremos convencernos, con argumentos y no solo con pruebas, de que cada una de estas funciones hace lo que el enunciado pide. Como en los demás informes, la herramienta para lo recursivo es la inducción. Para `fragmentos` el caso base es un vector más corto que `k` y el paso de inducción añade una palabra al frente. Al final se demuestran las dos propiedades que sostienen el diseño y que corresponden a esta parte: el tamaño de la huella y su relación con el número de fragmentos.
+
+### 0. Notación
+
+Un documento es $d = \langle id, ts \rangle$, con $ts = \langle w_0, w_1, \ldots, w_{t-1} \rangle$ y $t = |ts|$ palabras. Dado un entero $k \geq 1$, el fragmento que empieza en la posición $i$ es
+
+```math
+g_i = \langle w_i, w_{i+1}, \ldots, w_{i+k-1} \rangle \qquad 0 \leq i \leq t - k
+```
+
+Llamamos $F_k(ts)$ a la secuencia de todos los fragmentos, en el orden en que aparecen, y $H_k(d)$ a la huella, que es el conjunto de ellos:
+
+```math
+F_k(ts) =
+\begin{cases}
+\langle g_0, g_1, \ldots, g_{t-k} \rangle & \text{si } t \geq k \\
+\langle\ \rangle & \text{si } t < k
+\end{cases}
+\qquad
+H_k(d) = \{\, g_i : 0 \leq i \leq t - k \,\}
+```
+
+### 1. normalizar
+
+Lo que se pide es el vector de las palabras del texto, en minúsculas, sin signos de puntuación y sin cadenas vacías, donde solo se conservan letras y dígitos y cualquier otro carácter separa palabras.
+
+Sea $A$ el conjunto de caracteres que son letra o dígito, y sea $L(s)$ el texto $s$ pasado a minúsculas, con caracteres $c_0, c_1, \ldots, c_{m-1}$. La especificación es:
+
+```math
+N(s) = \text{la secuencia de los bloques máximos de caracteres consecutivos de } L(s) \text{ que están en } A \text{, de izquierda a derecha}
+```
+
+Un bloque máximo es un tramo de caracteres de $A$ que no se puede alargar: a su izquierda y a su derecha hay un carácter que no está en $A$, o se acaba el texto. Demostramos que $\text{normalizar}(s) = N(s)$ siguiendo los cuatro pasos del programa.
+
+1. `toLowerCase` produce $L(s)$.
+2. El `map` reemplaza cada carácter por $\varphi(c)$, donde $\varphi(c) = c$ si $c \in A$ y $\varphi(c) = \text{' '}$ si no. El espacio no es letra ni dígito, así que $\text{' '} \notin A$. Por eso, en el texto resultante $u$, el carácter de la posición $j$ es un espacio si y solo si $c_j \notin A$, y en cualquier otro caso es el mismo $c_j$. Los caracteres que no son espacio en $u$ son entonces exactamente los de $L(s)$ que están en $A$, en las mismas posiciones.
+3. `split(' ')` parte $u$ por los espacios. Las piezas que entrega son los tramos que hay entre dos espacios consecutivos, o entre el borde y un espacio. Cada tramo de caracteres que no son espacio, y que está rodeado de espacios o de los bordes, es una pieza. Como los caracteres que no son espacio son los de $A$, esos tramos son justamente los bloques máximos de $N(s)$. Además, `split` entrega piezas vacías cuando hay dos espacios seguidos o un espacio al principio.
+4. `filter(nonEmpty)` quita exactamente esas piezas vacías y deja las demás en su orden.
+
+Entonces el resultado es la secuencia de los bloques máximos, de izquierda a derecha, es decir $N(s)$. $\blacksquare$
+
+De esta descripción salen las propiedades que pide el enunciado:
+
+* Ninguna palabra es vacía, por el último paso.
+* Cada palabra tiene solo letras y dígitos, porque cada una es un bloque de caracteres de $A$. No queda ningún signo de puntuación.
+* Las palabras no se cortan ni se pegan: cada una es un bloque máximo, y entre dos palabras consecutivas hay al menos un carácter que no es de $A$. Por eso `don't` da `don` y `t`, y `stop-me` da `stop` y `me`: el apóstrofe y el guion separan, como dice el enunciado, que cualquier otro carácter separa palabras.
+* Los dígitos se conservan, porque están en $A$: `"2026"` es una palabra.
+* Una cadena sin ningún carácter de $A$ no tiene bloques, y el resultado es el vector vacío, que es lo que se espera de `""` y de `"¡?!"`.
+
+### 2. fragmentos
+
+La especificación es $F_k(ts)$ para $k \geq 1$. Queremos demostrar:
+
+```math
+\forall k \geq 1,\ \forall ts : \quad \text{fragmentos}(ts, k) = F_k(ts)
+```
+
+Por inducción fuerte sobre $t = |ts|$, que es una inducción sobre la longitud del vector: en cada llamada la longitud baja en 1, así que la hipótesis de inducción (HI) vale para cualquier vector más corto.
+
+Caso base: $t < k$. La condición del programa se cumple, porque $\text{ts.length} < k$, y el resultado es el vector vacío:
+
+```math
+\text{fragmentos}(ts, k) \rightarrow \text{if } (k \leq 0 \lor t < k)\ \text{Vector()} \text{ else } \ldots \rightarrow \text{Vector()} = \langle\ \rangle = F_k(ts)
+```
+
+Esto incluye al vector vacío, $t = 0$, que siempre es más corto que $k \geq 1$.
+
+Caso de inducción: $t \geq k$. La condición es falsa y se toma la otra rama:
+
+```math
+\text{fragmentos}(ts, k) \rightarrow \text{ts.take}(k) \mathbin{+\!:} \text{fragmentos}(\text{ts.tail}, k)
+```
+
+Como $t \geq k$, las primeras $k$ palabras son $\text{ts.take}(k) = \langle w_0, \ldots, w_{k-1} \rangle = g_0$. Y $\text{ts.tail} = \langle w_1, \ldots, w_{t-1} \rangle$ es un vector de $t' = t - 1 < t$ palabras. Por la HI, $\text{fragmentos}(\text{ts.tail}, k) = F_k(\text{ts.tail})$. Los fragmentos de $\text{ts.tail}$ son $g'_i = \langle w_{i+1}, \ldots, w_{i+k} \rangle = g_{i+1}$, es decir, los de $ts$ corridos una posición. Hay dos posibilidades:
+
+* Si $t - 1 \geq k$, o sea $t \geq k + 1$: $F_k(\text{ts.tail}) = \langle g'_0, \ldots, g'_{t-1-k} \rangle = \langle g_1, \ldots, g_{t-k} \rangle$, y al anteponer $g_0$ queda $\langle g_0, g_1, \ldots, g_{t-k} \rangle = F_k(ts)$.
+* Si $t - 1 < k$, o sea $t = k$: $F_k(\text{ts.tail}) = \langle\ \rangle$, y al anteponer $g_0$ queda $\langle g_0 \rangle$, que es $\langle g_0, \ldots, g_{t-k} \rangle$ porque $t - k = 0$. Es $F_k(ts)$.
+
+En los dos casos $\text{fragmentos}(ts, k) = F_k(ts)$. Concluimos por inducción que la función es correcta para todo vector y todo $k \geq 1$. $\blacksquare$
+
+Algunas consecuencias:
+
+* Terminación: en cada llamada el vector pierde una palabra y el caso base se alcanza cuando quedan menos de $k$. Si $t \geq k$ hacen falta $t - k + 1$ llamados recursivos para llegar a un vector de $k - 1$ palabras, y si $t < k$ no se hace ninguno.
+* Cantidad: el resultado tiene $t - k + 1$ fragmentos si $t \geq k$ y ninguno si $t < k$, como dice el enunciado. Cada fragmento aporta uno al conteo, y los repetidos no se quitan: con $t$ palabras iguales sigue habiendo $t - k + 1$ fragmentos.
+* Orden: en la posición $j$ del resultado está $g_j$, porque el paso corre los fragmentos de la cola una posición a la derecha al anteponer $g_0$.
+* El caso $k \leq 0$ queda fuera de la especificación, que pide $k \geq 1$. El programa lo trata como caso base y devuelve el vector vacío. Sin esa guarda, con $k = 0$ la condición $t < k$ nunca se cumpliría y la recursión seguiría hasta intentar quitar la cola de un vector vacío.
+
+### 3. huella
+
+La especificación es $H_k(d)$. El programa es `fragmentos(palabrasDoc(d), k).toSet`. Como $\text{palabrasDoc}(d) = ts$ y, por el punto anterior, $\text{fragmentos}(ts, k) = F_k(ts) = \langle g_0, \ldots, g_{t-k} \rangle$, el programa devuelve el conjunto de los elementos de esa secuencia, que es $\{g_i : 0 \leq i \leq t - k\} = H_k(d)$. $\blacksquare$
+
+Dos observaciones inmediatas. La huella no depende del identificador del documento, porque el programa solo usa $ts$. Y es vacía exactamente cuando $t < k$: si $t \geq k$, el fragmento $g_0$ está en el conjunto.
+
+Ahora la primera de las dos propiedades que sostienen el diseño:
+
+```math
+|H_k(d)| \leq \max(0,\ t - k + 1) \qquad \text{con igualdad si y solo si el documento no repite ningún fragmento}
+```
+
+Para $t \geq k - 1$ el máximo es $t - k + 1$ y la desigualdad queda como en el enunciado, $|H_k(d)| \leq t - k + 1$. Para los documentos más cortos la huella es vacía y no hay nada que comparar.
+
+Si $t < k$, la huella es vacía y su tamaño es $0 = \max(0, t - k + 1)$, y no se repite ningún fragmento porque no hay ninguno: la propiedad se cumple, con igualdad. Si $t \geq k$, consideremos la función
+
+```math
+f : \{0, 1, \ldots, t - k\} \to H_k(d), \qquad f(i) = g_i
+```
+
+Está definida en un conjunto de $t - k + 1$ elementos y es sobreyectiva, porque por definición de $H_k(d)$ cada elemento de la huella es algún $g_i$. Una función sobreyectiva no puede llegar a más elementos de los que tiene en su dominio, de modo que $|H_k(d)| \leq t - k + 1$.
+
+Para la igualdad, "el documento no repite ningún fragmento" significa que $g_i \neq g_j$ siempre que $i \neq j$, es decir, que $f$ es inyectiva.
+
+* Si $f$ es inyectiva, es además sobreyectiva, así que es una biyección y los dos conjuntos tienen el mismo tamaño: $|H_k(d)| = t - k + 1$.
+* Si $|H_k(d)| = t - k + 1$, la función $f$ va de un conjunto finito a otro del mismo tamaño y es sobreyectiva, y en ese caso tiene que ser inyectiva: si dos posiciones distintas dieran el mismo fragmento, la imagen tendría menos de $t - k + 1$ elementos.
+
+Esto prueba las dos direcciones. $\blacksquare$
+
+Dos ejemplos. Con las palabras $a, b, a, b, a$ y $k = 2$, hay $t - k + 1 = 4$ fragmentos, pero $g_0 = g_2 = (a, b)$ y $g_1 = g_3 = (b, a)$, así que $|H_2(d)| = 2 < 4$. Con diez palabras todas distintas y $k = 3$, no hay repetidos y $|H_3(d)| = 10 - 3 + 1 = 8$, con igualdad. Los dos casos están en las pruebas.
+
+### 4. huellas
+
+La especificación pide una huella por documento, en el mismo orden del corpus. Para un corpus $C = \langle d_0, \ldots, d_{n-1} \rangle$:
+
+```math
+\text{Huellas}(C, k) = \langle H_k(d_0), H_k(d_1), \ldots, H_k(d_{n-1}) \rangle
+```
+
+El programa `for (d <- c) yield huella(d, k)` es, por la traducción del compilador, `c.map(d => huella(d, k))`. Demostramos que $\text{huellas}(C, k) = \text{Huellas}(C, k)$ por inducción sobre el número de documentos $n$.
+
+Caso base: $n = 0$. El `map` sobre un vector vacío da el vector vacío, que es $\text{Huellas}(\langle\ \rangle, k) = \langle\ \rangle$.
+
+Caso de inducción: $C = d \mathbin{+\!:} C'$, con la HI $\text{huellas}(C', k) = \text{Huellas}(C', k)$. Por la forma en que el `map` recorre un vector:
+
+```math
+\text{huellas}(d \mathbin{+\!:} C', k) \rightarrow \text{huella}(d, k) \mathbin{+\!:} \text{huellas}(C', k) \overset{\text{HI}}{=} H_k(d) \mathbin{+\!:} \text{Huellas}(C', k) = \text{Huellas}(d \mathbin{+\!:} C', k)
+```
+
+Concluimos por inducción que $\text{huellas}(C, k) = \text{Huellas}(C, k)$. $\blacksquare$
+
+De la demostración sale lo que más importa para el resto del proyecto: la salida tiene $n$ elementos y, para cada posición $i$, $\text{huellas}(C, k)(i) = H_k(C(i))$. Como los documentos se identifican por su posición en el corpus, esa correspondencia es la que hace que las parejas y el índice apunten a los documentos correctos. Un documento demasiado corto aporta el conjunto vacío, pero no se omite, y por eso no se corre ninguna posición.
+
+### 5. huellasPar
+
+La versión paralela debe dar exactamente lo mismo que la secuencial:
+
+```math
+\forall C, k : \quad \text{huellasPar}(C, k) = \text{huellas}(C, k)
+```
+
+Antes necesitamos un hecho sobre el `map`, que se reparte sobre la concatenación. Para cualquier función $f$:
+
+```math
+\text{map}(f,\ a \mathbin{+\!+} b) = \text{map}(f, a) \mathbin{+\!+} \text{map}(f, b)
+```
+
+Por inducción sobre $a$. Si $a$ es vacío, $a \mathbin{+\!+} b = b$ y $\text{map}(f, a) = \langle\ \rangle$, así que los dos lados valen $\text{map}(f, b)$. Si $a = x \mathbin{+\!:} a'$, con la HI para $a'$:
+
+```math
+\text{map}(f, (x \mathbin{+\!:} a') \mathbin{+\!+} b) = f(x) \mathbin{+\!:} \text{map}(f, a' \mathbin{+\!+} b) \overset{\text{HI}}{=} f(x) \mathbin{+\!:} \big(\text{map}(f, a') \mathbin{+\!+} \text{map}(f, b)\big) = \text{map}(f, x \mathbin{+\!:} a') \mathbin{+\!+} \text{map}(f, b)
+```
+
+Con esto, el programa:
+
+```scala
+val (izquierda, derecha) = c.splitAt(c.length / 2)
+val (hi, hd) = parallel(huellas(izquierda, k), huellas(derecha, k))
+hi ++ hd
+```
+
+Sea $m = \lfloor n / 2 \rfloor$. Como `splitAt(m)` devuelve $(\text{take}(m), \text{drop}(m))$, se tiene $C = \text{izquierda} \mathbin{+\!+} \text{derecha}$, con $|\text{izquierda}| = m$. Por la corrección de `huellas` (punto anterior) y el hecho del `map`:
+
+```math
+\text{huellas}(C, k) = \text{huellas}(\text{izquierda}, k) \mathbin{+\!+} \text{huellas}(\text{derecha}, k)
+```
+
+Falta ver que `parallel` no cambia los valores. `parallel(a, b)` evalúa `a` en el hilo actual y `b` en una tarea, y devuelve la pareja de los dos resultados. Las funciones `huellas` y `huella` son puras: solo leen los datos inmutables que reciben y no escriben en ninguna variable compartida. Por eso el valor de cada expresión no depende de cuándo ni en qué hilo se calcule, y el par que devuelve `parallel` es $(\text{huellas}(\text{izquierda}, k), \text{huellas}(\text{derecha}, k))$. Es decir, $hi = \text{huellas}(\text{izquierda}, k)$ y $hd = \text{huellas}(\text{derecha}, k)$, y entonces $hi \mathbin{+\!+} hd = \text{huellas}(C, k)$. $\blacksquare$
+
+Sobre las posiciones, que es donde pueden esconderse los errores: el elemento $j$ de $hd$ es la huella del documento $\text{derecha}(j) = C(m + j)$, y en $hi \mathbin{+\!+} hd$ queda en la posición $m + j$, porque $hi$ tiene $m$ elementos. La posición en el resultado es la del documento en el corpus, sin ningún desplazamiento que corregir. Eso exige respetar el orden: si se concatenara $hd \mathbin{+\!+} hi$, las dos mitades quedarían cambiadas. El caso del corpus vacío, o de un solo documento, también funciona: la mitad izquierda queda vacía y su huella es el vector vacío.
+
+### 6. Casos de prueba
+
+Cada función tiene cinco casos de prueba con valor esperado conocido, que se ejecutan al construir el proyecto con `./gradlew test`. Las de las cuatro primeras están en `SimilitudTest.scala` y las de `huellasPar` en `SimilitudParTest.scala`.
+
+| Función | Qué comprueban los cinco casos |
+|---------|--------------------------------|
+| `normalizar` | quita la puntuación y baja a minúsculas; espacios, tabuladores y saltos de línea solo separan; los dígitos se conservan; una cadena vacía o de puros signos no tiene palabras; el guion y el apóstrofe separan y las tildes y la eñe se conservan |
+| `fragmentos` | el orden con `k = 3` sobre cinco palabras; menos de `k` palabras no da ninguno; con exactamente `k` sale uno igual al vector completo; con `k = 1` cada palabra es su fragmento; salen $t - k + 1$ aunque las palabras se repitan, para muchos valores de $t$ y $k$ |
+| `huella` | el conjunto exacto con `k = 2`; un fragmento repetido cuenta una vez; vacía con menos de `k` palabras y de un fragmento con exactamente `k`; el tamaño es a lo sumo $t - k + 1$, con igualdad si no hay repetidos; no depende del identificador pero sí del orden de las palabras |
+| `huellas` | corpus vacío; la huella de cada documento en el orden del corpus; un documento corto deja una huella vacía en su posición; dos copias del mismo documento tienen huellas iguales; coincide con calcular cada huella por separado en un corpus al azar |
+| `huellasPar` | corpus vacío; un solo documento; cinco documentos, con mitades de dos y de tres, conservando el orden; da lo mismo que la secuencial en un corpus al azar de 60 documentos; con `k` mayor que todos los documentos quedan huellas vacías |
+
+### 7. Resumen
+
+| Función | Qué se demostró | Cómo |
+|---------|-----------------|------|
+| `normalizar` | devuelve los bloques máximos de letras y dígitos en minúsculas, sin vacíos ni signos | análisis de los cuatro pasos del programa |
+| `fragmentos` | devuelve $F_k(ts)$: $t - k + 1$ fragmentos en orden, o ninguno si $t < k$ | inducción sobre la longitud del vector |
+| `huella` | devuelve $H_k(d)$, con $\lvert H_k(d) \rvert \leq t - k + 1$ e igualdad si y solo si no hay fragmentos repetidos | corrección de `fragmentos` y una función sobreyectiva |
+| `huellas` | una huella por documento, en la posición de su documento | inducción sobre el número de documentos |
+| `huellasPar` | da exactamente lo mismo que `huellas`, conservando las posiciones | el `map` se reparte sobre la concatenación y las funciones son puras |
 
 ======================================================================= 
 ## 2. `jaccard`, `parejas`, `similitudes` y `similitudesPar` 

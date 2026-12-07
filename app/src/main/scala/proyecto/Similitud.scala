@@ -153,6 +153,7 @@ object Similitud {
     }
   }
 
+
   /** Solución directa: compara las n (n - 1) / 2 parejas. */
   def detectarDirecto(c: Corpus, k: Int, umbral: Double, p: Int): Vector[Medicion] = {
     val hs = huellas(c, k)

@@ -277,3 +277,228 @@ s_0 = (a_1, \text{List}(a_2, \ldots, a_k)) \implies a_1 = f(\text{List}(a_1))
 $k$ iteraciones, $l = \text{List}()$.
 
 Esto implica que $P_f(L) == \text{maxAux}(L.\text{head}, L.\text{tail}) == f(L)$
+# Informe de corrección
+
+Proyecto final — Detección de similitud entre documentos.
+Los integrantes están en el `README.md` de la raíz.
+
+Notación: $H_k(d)$ es la huella de $d$, $J(A, B)$ el índice de Jaccard y
+$P_f$ el programa que calcula la función $f$. Se demuestra en cada caso que
+$\forall a : P_f(a) == f(a)$.
+
+=======================================================================
+## 1. `normalizar`, `fragmentos`, `huella` y `huellas` 
+
+_Pendiente: 
+
+======================================================================= 
+## 2. `jaccard`, `parejas`, `similitudes` y `similitudesPar` 
+
+### 2.1. `jaccard`
+
+**Especificación.**
+
+```math
+J(A, B) = \begin{cases} \dfrac{|A \cap B|}{|A \cup B|} & \text{si } A \cup B \neq \emptyset \\[2mm] 0 & \text{si } A = B = \emptyset \end{cases}
+```
+
+**Programa.**
+
+```scala
+def jaccard(h1: Huella, h2: Huella): Double = {
+  val interseccion = h1.count(h2.contains)
+  val union = h1.size + h2.size - interseccion
+  if (union == 0) 0.0 else interseccion.toDouble / union
+}
+```
+
+**Argumento.** Sean $A = h1$ y $B = h2$.
+
+1. `h1.count(h2.contains)` cuenta los $g \in A$ que cumplen $g \in B$. Como $A$
+   es un conjunto, cada elemento se cuenta una vez:
+
+```math
+\texttt{interseccion} = |\{ g \in A \mid g \in B \}| = |A \cap B|
+```
+
+2. Por el principio de inclusión y exclusión:
+
+```math
+\texttt{union} = |A| + |B| - |A \cap B| = |A \cup B|
+```
+
+3. $|A \cup B| = 0 \iff A = \emptyset \land B = \emptyset$. En ese caso el
+   programa devuelve `0.0`, que es lo que pide la especificación, y no divide
+   por cero (no da `NaN`).
+4. En otro caso devuelve $\frac{|A \cap B|}{|A \cup B|} = J(A, B)$.
+
+Además, como $A \cap B \subseteq A \cup B$, se tiene
+$0 \le |A \cap B| \le |A \cup B|$ y por tanto $0 \le J(A,B) \le 1$. Como
+$A \cap B = B \cap A$ y $A \cup B = B \cup A$, también $J(A,B) = J(B,A)$.
+Las dos propiedades se comprueban en las pruebas.
+
+Conclusión: $\forall A, B : \texttt{jaccard}(A, B) == J(A, B)$.
+
+### 2.2. `parejas`
+
+**Especificación.**
+$f(n) = \langle (i, j) \mid 0 \le i < j < n \rangle$, en orden lexicográfico y
+sin repetidos, con $|f(n)| = \frac{n(n-1)}{2}$.
+
+**Programa.**
+
+```scala
+def parejas(n: Int): Vector[Pareja] =
+  (for { i <- 0 until n; j <- i + 1 until n } yield (i, j)).toVector
+// equivale a (0 until n).flatMap(i => (i + 1 until n).map(j => (i, j))).toVector
+```
+
+**Argumento.**
+
+- **Pertenencia.** Toda pareja producida cumple $0 \le i < n$ por el primer
+  generador y $i + 1 \le j < n$ por el segundo. Luego $0 \le i < j < n$.
+- **Completitud.** Si $0 \le i < j < n$, entonces $i$ aparece en `0 until n` y
+  $j$ aparece en `i + 1 until n`, así que $(i, j)$ se produce.
+- **Sin repetidos y en orden.** `flatMap` recorre $i$ en orden creciente y, para
+  cada $i$, `map` recorre $j$ en orden creciente. Cada combinación $(i, j)$ se
+  visita una sola vez, y las parejas salen en orden lexicográfico.
+- **Cantidad.** Para cada $i$ hay $n - 1 - i$ valores de $j$:
+
+```math
+|P_f(n)| = \sum_{i=0}^{n-1} (n - 1 - i) = \sum_{m=0}^{n-1} m = \frac{n(n-1)}{2}
+```
+
+Este último paso se demuestra por inducción sobre $n$. Caso base $n = 0$: la
+suma es vacía y vale $0 = \frac{0 \cdot (-1)}{2}$. Caso de inducción: si
+$\sum_{m=0}^{n-1} m = \frac{n(n-1)}{2}$ (HI), entonces
+
+```math
+\sum_{m=0}^{n} m = \frac{n(n-1)}{2} + n = \frac{n(n-1) + 2n}{2} = \frac{(n+1)n}{2}
+```
+
+### 2.3. `similitudes`
+
+**Especificación.** Para $ps = \langle p_0, \ldots, p_{m-1} \rangle$ con
+$p_r = (i_r, j_r)$:
+
+```math
+f(hs, ps) = \langle (i_r, j_r, J(hs_{i_r}, hs_{j_r})) \mid 0 \le r < m \rangle
+```
+
+**Programa.**
+
+```scala
+def similitudes(hs: Vector[Huella], ps: Vector[Pareja]): Vector[Medicion] =
+  ps.map { case (i, j) => (i, j, jaccard(hs(i), hs(j))) }
+```
+
+**Argumento, por inducción estructural sobre `ps`.** Sea
+$g(i,j) = (i, j, \texttt{jaccard}(hs_i, hs_j))$.
+
+- **Caso base,** $ps = \langle\rangle$: `map` sobre el vector vacío devuelve
+  $\langle\rangle = f(hs, \langle\rangle)$.
+- **Caso de inducción,** $ps = p_0 +: ps'$. Por definición de `map`:
+
+```math
+P_f(hs,\ p_0 +: ps') \rightarrow g(p_0) +: P_f(hs, ps') \overset{HI}{=} g(p_0) +: f(hs, ps')
+```
+
+Por 2.1, $g(i_0, j_0) = (i_0, j_0, J(hs_{i_0}, hs_{j_0}))$, que es el primer
+elemento de $f(hs, ps)$. Luego $P_f(hs, ps) == f(hs, ps)$, con la misma
+longitud y el mismo orden de `ps`.
+
+### 2.4. `similitudesPar`
+
+**Especificación.** Para todo `corte` entero:
+$\texttt{similitudesPar}(hs, ps, c) == \texttt{similitudes}(hs, ps)$.
+
+**Programa.**
+
+```scala
+def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja], corte: Int): Vector[Medicion] = {
+  if (ps.length <= corte || ps.length < 2) similitudes(hs, ps)
+  else {
+    val (izquierda, derecha) = ps.splitAt(ps.length / 2)
+    val (mi, md) = parallel(similitudesPar(hs, izquierda, corte),
+                            similitudesPar(hs, derecha, corte))
+    mi ++ md
+  }
+}
+```
+
+**Argumento, por inducción fuerte sobre $m = |ps|$.**
+
+- **Caso base,** $m \le c$ o $m < 2$: el programa devuelve
+  `similitudes(hs, ps)` y, por 2.3, eso es lo pedido.
+- **Caso de inducción,** $m > c$ y $m \ge 2$. Sea
+  $h = \lfloor m / 2 \rfloor$. Como $m \ge 2$, se tiene $1 \le h$ y $h < m$, así
+  que las dos mitades tienen longitudes $h$ y $m - h$, ambas en $[1, m)$. La HI
+  aplica a las dos:
+
+```math
+\begin{aligned}
+P(hs, ps, c) &\rightarrow P(hs, ps_{[0,h)}, c) \mathbin{+\!\!+} P(hs, ps_{[h,m)}, c) \\
+&\overset{HI}{=} \texttt{similitudes}(hs, ps_{[0,h)}) \mathbin{+\!\!+} \texttt{similitudes}(hs, ps_{[h,m)}) \\
+&= \texttt{map}(g, ps_{[0,h)}) \mathbin{+\!\!+} \texttt{map}(g, ps_{[h,m)}) \\
+&= \texttt{map}(g, ps_{[0,h)} \mathbin{+\!\!+} ps_{[h,m)}) = \texttt{map}(g, ps) = \texttt{similitudes}(hs, ps)
+\end{aligned}
+```
+
+El penúltimo paso usa que `map` distribuye sobre la concatenación,
+$\texttt{map}(g, x \mathbin{+\!\!+} y) = \texttt{map}(g, x) \mathbin{+\!\!+} \texttt{map}(g, y)$,
+que se demuestra por inducción sobre $x$. El orden se conserva porque se
+concatena `mi ++ md` en el mismo orden en que `splitAt` partió.
+
+- **El paralelismo no cambia el valor.** `parallel(a, b)` devuelve la pareja
+  $(a, b)$ evaluada en dos hilos. Las dos ramas son funciones puras: no hay
+  `var` ni estado compartido, `hs` y `ps` son inmutables y cada rama solo lee.
+  Por eso el resultado es el mismo que si se evaluaran una después de la otra.
+- **Terminación.** En cada llamado recursivo $m$ baja estrictamente, de $m$ a
+  $h$ o a $m - h$, y la recursión para cuando $m < 2$. Por eso siempre se llega
+  a un caso base, incluso con $c \le 0$. Sin la guarda $m < 2$, con $c \le 0$ y
+  $m = 1$, se tendría $h = 0$ y la mitad derecha seguiría con $m = 1$ sin fin.
+
+Conclusión:
+$\forall hs, ps, c : \texttt{similitudesPar}(hs, ps, c) == \texttt{similitudes}(hs, ps)$.
+
+### 2.5. Casos de prueba del integrante 2
+
+Están en `app/src/test/scala/proyecto/SimilitudTest.scala` (sección
+`INTEGRANTE 2`, 5 pruebas por cada función secuencial) y en
+`SimilitudParTest.scala` (sección `INTEGRANTE 2`, 5 pruebas de
+`similitudesPar`). Cada prueba arma sus propias huellas con `Set(Vector(...))`
+o las calcula con `huellas` sobre un corpus al azar, de modo que el valor
+esperado se puede verificar a mano. Corren con `./gradlew test`.
+
+| Función | Caso | Esperado |
+|---|---|---|
+| `jaccard` | dos huellas vacías | `0.0` y no `NaN` |
+| `jaccard` | $\{ab, bc, cd\}$ y $\{bc, cd, de, ef\}$ | $2/5 = 0.4$ |
+| `jaccard` | simetría y orden de los fragmentos | $J(A,B) = J(B,A) = 0.5$ |
+| `jaccard` | `(a b)` contra `(b a)` | `0.0`: el orden dentro del fragmento cuenta |
+| `jaccard` | todas las parejas de 20 documentos al azar | $J \in [0,1]$ y coincide con la definición |
+| `parejas` | $n = 0$ y $n = 1$ | `Vector()` |
+| `parejas` | $n = 4$ | las seis parejas en orden |
+| `parejas` | $n$ de 0 a 40 | $n(n-1)/2$ parejas |
+| `parejas` | $n = 25$ | $0 \le i < j < n$, sin repetidos |
+| `parejas` | $n = 15$ | orden lexicográfico |
+| `similitudes` | tres huellas conocidas | `0.4`, `0.0`, `0.0` |
+| `similitudes` | parejas desordenadas | conserva el orden de entrada |
+| `similitudes` | una huella vacía | `0.0` con todas |
+| `similitudes` | corpus al azar | cada valor es el `jaccard` de sus huellas |
+| `similitudes` | copia parcial | la copia queda muy por encima del azar |
+| `similitudesPar` | sin parejas, cortes 1 y 10 | `Vector()` |
+| `similitudesPar` | tres huellas conocidas, corte 1 | `0.4`, `0.0`, `0.0` en orden |
+| `similitudesPar` | parejas desordenadas | conserva el orden de entrada |
+| `similitudesPar` | corte 0 | termina y coincide con la secuencial |
+| `similitudesPar` | 190 parejas al azar, cortes 1, 10 y 1000 | idéntico a `similitudes` |
+
+======================================================================= 
+## 3. `indiceInvertido`, `parejasCandidatas`, `fusionar` e `indiceInvertidoPar` 
+
+_Pendiente: 
+
+=======================================================================
+## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y versiones paralelas 
+
+_Pendiente:

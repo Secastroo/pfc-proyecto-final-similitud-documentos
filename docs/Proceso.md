@@ -136,12 +136,12 @@ Para cada función recursiva se toma un ejemplo pequeño y se sigue la pila de
 llamados paso a paso. Para las funciones escritas con `for ... yield` se dice en
 qué operaciones de alto orden las traduce el compilador.
 
-<!-- ======================================================================= -->
+=======================================================================
 ## 1. `normalizar`, `fragmentos`, `huella` y `huellas` 
 
 _Pendiente:
 
-<!-- ======================================================================= -->
+=======================================================================
 ## 2. `jaccard`, `parejas`, `similitudes` y `similitudesPar` 
 
 ### 2.1. `jaccard`: sin recursión, con funciones de alto orden
@@ -331,12 +331,12 @@ Aquí son 3 niveles, que se ven en el árbol. Con $|ps| = 79\,800$ y
 número de tareas sí crece al bajar el corte: hay del orden de
 $2|ps| / \text{corte}$ llamados.
 
-======================================================================= -->
+=======================================================================
 ## 3. `indiceInvertido`, `parejasCandidatas`, `fusionar` e `indiceInvertidoPar` 
 
 _Pendiente: 
 
-======================================================================= -->
+=======================================================================
 ## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y sus versiones paralelas 
 
 _Pendiente: 

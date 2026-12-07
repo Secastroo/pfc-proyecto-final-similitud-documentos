@@ -265,5 +265,104 @@ class SimilitudParTest extends AnyFunSuite {
 
   // INTEGRANTE 4
 
+  // --- detectarDirectoPar ----------------------------------------------------
+
+  test("detectarDirectoPar: tres parejas sobre el umbral, una justo en 0.25") {
+    val c: Corpus = Vector(
+      ("a0", Vector("x", "y", "z", "w")),
+      ("a1", Vector("x", "y", "z", "q")),
+      ("a2", Vector("y", "z", "w")),
+      ("a3", Vector("m", "n")))
+    // huellas con k = 2: {xy,yz,zw}, {xy,yz,zq}, {yz,zw}, {mn}
+    val r = detectarDirectoPar(c, 2, 0.25, 10, 2)
+    assert(r.map(m => (m._1, m._2)) == Vector((0, 2), (0, 1), (1, 2)))
+    assert(math.abs(r(0)._3 - 2.0 / 3.0) < 1e-9)
+    assert(math.abs(r(1)._3 - 0.5) < 1e-9)
+    assert(math.abs(r(2)._3 - 0.25) < 1e-9)
+    assert(detectarDirectoPar(c, 2, 0.25, 10, 100000) == r)
+  }
+
+  test("detectarDirectoPar: con k = 1 desempata por (i, j) las dos parejas con 2/3") {
+    val c: Corpus = Vector(
+      ("b0", Vector("a", "b", "c")),
+      ("b1", Vector("c", "b", "a")),
+      ("b2", Vector("a", "b")),
+      ("b3", Vector("d")))
+    val r = detectarDirectoPar(c, 1, 0.5, 10, 2)
+    assert(r.map(m => (m._1, m._2)) == Vector((0, 1), (0, 2), (1, 2)))
+    assert(r(0)._3 == 1.0)
+    assert(math.abs(r(1)._3 - 2.0 / 3.0) < 1e-9 && math.abs(r(2)._3 - 2.0 / 3.0) < 1e-9)
+  }
+
+  test("detectarDirectoPar: un fragmento repetido cuenta una sola vez") {
+    val c: Corpus = Vector(
+      ("c0", Vector("a", "a", "a", "a")),
+      ("c1", Vector("a", "a")),
+      ("c2", Vector("a", "a", "b")))
+    // huellas con k = 2: {aa}, {aa}, {aa,ab}
+    val r = detectarDirectoPar(c, 2, 0.5, 10, 2)
+    assert(r.map(m => (m._1, m._2)) == Vector((0, 1), (0, 2), (1, 2)))
+    assert(r(0)._3 == 1.0 && r(1)._3 == 0.5 && r(2)._3 == 0.5)
+  }
+
+  test("detectarDirectoPar: las copias que cruzan la mitad del corpus encabezan el ranking") {
+    // 5 documentos base y 2 copias exactas: las copias son los documentos 5 y 6.
+    val c = corpusConCopias(5, 60, 2000, 2, 1.0)
+    assert(detectarDirectoPar(c, 3, 0.99, 10, 4) == Vector((0, 5, 1.0), (1, 6, 1.0)))
+  }
+
+  test("detectarDirectoPar: da lo mismo que detectarDirecto en un corpus al azar") {
+    val c = corpusAlAzar(20, 50, 10)
+    assert(detectarDirectoPar(c, 2, 0.05, 1000, 2) == detectarDirecto(c, 2, 0.05, 1000))
+    assert(detectarDirectoPar(c, 2, 0.05, 5, 64) == detectarDirecto(c, 2, 0.05, 5))
+  }
+
+  // --- detectarConIndicePar --------------------------------------------------
+
+  test("detectarConIndicePar: tres parejas sobre el umbral, una justo en 0.25") {
+    val c: Corpus = Vector(
+      ("a0", Vector("x", "y", "z", "w")),
+      ("a1", Vector("x", "y", "z", "q")),
+      ("a2", Vector("y", "z", "w")),
+      ("a3", Vector("m", "n")))
+    val r = detectarConIndicePar(c, 2, 0.25, 10, 2)
+    assert(r.map(m => (m._1, m._2)) == Vector((0, 2), (0, 1), (1, 2)))
+    assert(math.abs(r(0)._3 - 2.0 / 3.0) < 1e-9)
+    assert(math.abs(r(1)._3 - 0.5) < 1e-9)
+    assert(math.abs(r(2)._3 - 0.25) < 1e-9)
+    assert(detectarConIndicePar(c, 2, 0.25, 10, 100000) == r)
+  }
+
+  test("detectarConIndicePar: con k = 1 desempata por (i, j) las dos parejas con 2/3") {
+    val c: Corpus = Vector(
+      ("b0", Vector("a", "b", "c")),
+      ("b1", Vector("c", "b", "a")),
+      ("b2", Vector("a", "b")),
+      ("b3", Vector("d")))
+    val r = detectarConIndicePar(c, 1, 0.5, 10, 2)
+    assert(r.map(m => (m._1, m._2)) == Vector((0, 1), (0, 2), (1, 2)))
+    assert(r(0)._3 == 1.0)
+    assert(math.abs(r(1)._3 - 2.0 / 3.0) < 1e-9 && math.abs(r(2)._3 - 2.0 / 3.0) < 1e-9)
+  }
+
+  test("detectarConIndicePar: documentos de exactamente k palabras") {
+    val c: Corpus = Vector(
+      ("e0", Vector("uno", "dos", "tres")),
+      ("e1", Vector("uno", "dos", "tres")),
+      ("e2", Vector("uno", "dos", "cuatro")))
+    assert(detectarConIndicePar(c, 3, 0.5, 10, 2) == Vector((0, 1, 1.0)))
+  }
+
+  test("detectarConIndicePar: las copias que cruzan la mitad quedan en sus posiciones reales") {
+    val c = corpusConCopias(5, 60, 2000, 2, 1.0)
+    assert(detectarConIndicePar(c, 3, 0.99, 10, 4) == Vector((0, 5, 1.0), (1, 6, 1.0)))
+  }
+
+  test("detectarConIndicePar: da lo mismo que detectarConIndice en un corpus al azar") {
+    val c = corpusAlAzar(20, 50, 10)
+    assert(detectarConIndicePar(c, 2, 0.05, 1000, 2) == detectarConIndice(c, 2, 0.05, 1000))
+    assert(detectarConIndicePar(c, 2, 0.05, 5, 64) == detectarConIndice(c, 2, 0.05, 5))
+  }
+
 
 }

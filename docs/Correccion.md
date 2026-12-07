@@ -461,11 +461,11 @@ concatena `mi ++ md` en el mismo orden en que `splitAt` partió.
 Conclusión:
 $\forall hs, ps, c : \texttt{similitudesPar}(hs, ps, c) == \texttt{similitudes}(hs, ps)$.
 
-### 2.5. Casos de prueba del integrante 2
+### 2.5. Casos de prueba
 
 Están en `app/src/test/scala/proyecto/SimilitudTest.scala` (sección
-`INTEGRANTE 2`, 5 pruebas por cada función secuencial) y en
-`SimilitudParTest.scala` (sección `INTEGRANTE 2`, 5 pruebas de
+, 5 pruebas por cada función secuencial) y en
+`SimilitudParTest.scala` (sección , 5 pruebas de
 `similitudesPar`). Cada prueba arma sus propias huellas con `Set(Vector(...))`
 o las calcula con `huellas` sobre un corpus al azar, de modo que el valor
 esperado se puede verificar a mano. Corren con `./gradlew test`.
@@ -501,4 +501,92 @@ _Pendiente:
 =======================================================================
 ## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y versiones paralelas 
 
-_Pendiente:
+Notación: $P=\{(i,j)\mid 0\le i\lt j\lt n\}$ es el conjunto de parejas, $H_i=H_k(d_i)$, $s(i,j)=J(H_i,H_j)$ y $P_c\subseteq P$ el conjunto de parejas candidatas. Una medición es $m=(i,j,s(i,j))$.
+
+### 4.1 `ranking`
+
+**Especificación.** Dado un vector de mediciones $ss$ con parejas distintas, un umbral $\tau$ y un tope $p\ge 1$, sea $F=\{m\in ss\mid s(m)\ge\tau\}$ y $r=|F|$. El resultado debe ser una secuencia $R=\langle m_1,\dots,m_{\min(p,r)}\rangle$ tal que:
+
+1. cada $m_l\in F$ y no hay repetidos;
+2. $s(m_1)\ge s(m_2)\ge\cdots$;
+3. (tope) todo $m\in F\setminus R$ satisface $s(m)\le s(m_{\min(p,r)})$ cuando $r>p$.
+
+**Implementación.**
+
+```scala
+def ranking(ss: Vector[Medicion], umbral: Double, p: Int): Vector[Medicion] = {
+  if (p <= 0) Vector.empty
+  else {
+    ss.filter(m => m._3 >= umbral)
+      .sortBy(m => (-m._3, m._1, m._2))
+      .take(p)
+  }
+}
+```
+
+La guarda `p <= 0` cubre valores fuera del dominio $p\ge1$: devuelve el vector vacío, que es lo que ya daría `take(p)` con $p\le0$, así que no altera el resultado para $p\ge1$.
+
+**Argumento.**
+
+- `filter` conserva exactamente los $m$ con $s(m)\ge\tau$ (el predicado es inclusivo), es decir, produce $F$. Se cumple (1) porque $F\subseteq ss$ y las parejas de $ss$ son distintas.
+- Se define la clave $\kappa(m)=(-s(m),\,i,\,j)$, ordenada lexicográficamente. Como las parejas $(i,j)$ son distintas, las claves son todas distintas y $\kappa$ induce un **orden total** sobre $F$. `sortBy` devuelve la permutación de $F$ ordenada de menor a mayor clave. Menor $-s$ equivale a mayor $s$, luego queda $s(m_1)\ge s(m_2)\ge\cdots$, que es (2). Ante empate de similitud, $(i,j)$ ascendente decide.
+- `take(p)` devuelve el prefijo de longitud $\min(p,r)$. Para $m\in F\setminus R$, su clave es mayor que la de $m_{\min(p,r)}$, es decir $-s(m)\ge -s(m_{\min(p,r)})$, o sea $s(m)\le s(m_{\min(p,r)})$: es (3).
+- **Unicidad.** Como el orden es total, $R$ depende solo del *conjunto* $ss$ y no del orden de sus elementos:
+  $$\text{ranking}(\pi(ss),\tau,p)=\text{ranking}(ss,\tau,p)\quad\text{para toda permutación }\pi.$$
+  Esta propiedad es la que se usa en el teorema de la sección 4.3. Sin el desempate por $(i,j)$ (basta un `sortBy` por similitud, que es estable) el resultado dependería del orden de entrada, y `parejas` y `parejasCandidatas` entregan las parejas en órdenes distintos.
+- Casos borde: $ss$ vacío o $F=\emptyset$ da $\langle\rangle$; $p>r$ devuelve las $r$ válidas. Costo: $O(m\log m)$ con $m=|ss|$.
+
+Por tanto `ranking` es correcta. $\square$
+
+### 4.2 Lema: parejas no candidatas tienen similitud 0
+
+**Lema.** Si $(i,j)\notin P_c$ entonces $s(i,j)=0$.
+
+*Prueba.* Por contradicción: si $H_i\cap H_j\neq\emptyset$ existe $g$ con $g\in H_i$ y $g\in H_j$, luego $\{i,j\}\subseteq I_k(C)[g]$ y $(i,j)$ sería candidata. Por tanto $H_i\cap H_j=\emptyset$ y $J=\frac{0}{|H_i\cup H_j|}=0$ (si ambas son vacías, $J=0$ por definición). $\square$
+
+### 4.3 Detectores secuenciales
+
+Sean `hs = huellas(c,k)`, $S_D$ las mediciones de `similitudes(hs, parejas(n))` (sobre $P$) y $S_I$ las de `similitudes(hs, parejasCandidatas(idx))` (sobre $P_c$). Se asume la especificación de las funciones auxiliares: `parejas(n)` devuelve $P$ sin repetidos, `parejasCandidatas` devuelve $P_c$ sin repetidos, y `similitudes` calcula $s(i,j)$ con la misma función `jaccard` en ambos casos.
+
+**Teorema.** Para todo $\tau>0$ y todo $p\ge1$: `detectarDirecto(c,k,τ,p) = detectarConIndice(c,k,τ,p)`.
+
+*Prueba.* Ambos detectores son `ranking(S, τ, p)` con $S=S_D$ o $S=S_I$.
+
+1. $S_I\subseteq S_D$ porque $P_c\subseteq P$, y para cada pareja de $P_c$ ambas mediciones son idénticas (mismo `jaccard` sobre las mismas huellas).
+2. Para $m\in S_D\setminus S_I$ la pareja no es candidata; por el lema $s(m)=0\lt \tau$, así que el filtro la elimina.
+3. Entonces $F_D=\{m\in S_D\mid s(m)\ge\tau\}=\{m\in S_I\mid s(m)\ge\tau\}=F_I$.
+4. Por la unicidad de `ranking` (sección 4.1), el resultado solo depende del conjunto $F$ y de $p$. Luego los rankings son iguales como vectores. $\square$
+
+**Por qué $\tau>0$.** Con $\tau=0$ el filtro $s\ge0$ deja pasar las parejas de similitud 0 que el índice no calculó. En un corpus de 4 documentos con $\tau=0$ el directo devuelve las 6 parejas y el indexado solo las 3 candidatas.
+
+### 4.4 Detectores paralelos: cómo se integran
+
+Los cuatro detectores son la misma tubería de etapas puras; las versiones paralelas solo sustituyen etapas por su equivalente paralelo:
+
+| Etapa | Secuencial | Paralela | Estrategia |
+|---|---|---|---|
+| Huellas | `huellas` | `huellasPar` | datos: dos mitades del corpus con `parallel` |
+| Parejas | `parejas` | (igual) | barato, $O(n^2)$ creación |
+| Índice | `indiceInvertido` | `indiceInvertidoPar` | mitades en paralelo + `fusionar` con desplazamiento de índices |
+| Candidatas | `parejasCandidatas` | (igual) | secuencial |
+| Comparación | `similitudes` | `similitudesPar(·,·,corte)` | divide y vencerás sobre el vector de parejas |
+| Ranking | `ranking` | (igual) | secuencial: $O(m\log m)$ sobre las que superan el umbral |
+
+`detectarDirectoPar` y `detectarConIndicePar` reciben el parámetro `corte` y lo pasan a `similitudesPar`; `ranking` no se paraleliza porque, tras filtrar por umbral, opera sobre pocos elementos.
+
+**Conservación del resultado.** Todas las funciones son puras (sin variables mutables ni estado compartido), por lo que se puede sustituir cada etapa por otra *extensionalmente igual* (transparencia referencial). Basta verificar que cada etapa paralela es igual a la secuencial:
+
+- `huellasPar(c,k) = huellas(c,k)`: cada documento se resume sin mirar a los demás; dividir en dos mitades y concatenar conserva el orden.
+- `similitudesPar(hs,ps,corte) = similitudes(hs,ps)` para `corte` $\ge 1$, por inducción sobre $|ps|$: si $|ps|\lt $ `corte` se llama a la secuencial. Si no, $ps=ps_1\mathbin{+\!\!+}ps_2$ con $|ps_1|,|ps_2|\lt |ps|$, y por hipótesis inductiva `similitudesPar` sobre cada mitad es `similitudes` de esa mitad. `similitudes` es un `map` por pareja, así que `similitudes(ps₁ ++ ps₂) = similitudes(ps₁) ++ similitudes(ps₂)`.
+- `indiceInvertidoPar(hs) = indiceInvertido(hs)` como mapas: la fusión es la unión de conjuntos por fragmento, con las posiciones de la mitad derecha desplazadas por $|hs_1|$.
+
+Con esto, `detectarDirectoPar(c,k,τ,p,corte) = detectarDirecto(c,k,τ,p)` y `detectarConIndicePar(c,k,τ,p,corte) = detectarConIndice(c,k,τ,p)`; por el teorema, las cuatro versiones coinciden para $\tau>0$. Nótese que aun si las etapas paralelas devolvieran las mediciones en otro orden, `ranking` lo normaliza.
+
+**Techo de aceleración.** Con $f$ la fracción paralelizada del tiempo total y $N$ núcleos, $S\le \dfrac{1}{(1-f)+f/N}$. Con el índice, las parejas candidatas son pocas y `parejasCandidatas`, el `ranking` y la creación de tareas pesan más en el total, por lo que $f$ baja y el techo también.
+
+### 4.5 Comprobación con pruebas
+
+Las pruebas son propias del grupo: usan corpus distintos de los ejemplos del enunciado y de las pruebas de contrato del profesor, con valores esperados calculados a mano (por ejemplo, $J=\frac{2}{3}$, $\frac12$ y $\frac14$ en un corpus de 4 documentos con $k=2$).
+
+- `SimilitudTest.scala` (sección *Integrante 4*): 5 pruebas de `ranking` (umbral inclusivo, desempate por $(i,j)$, truncamiento por $p$, entradas vacías, $p=0$), 5 de `detectarDirecto` y 5 de `detectarConIndice`. Entre estas últimas hay pruebas que comparan ambos detectores sobre el mismo corpus, como evidencia de la equivalencia demostrada en la sección 4.3.
+- `SimilitudParTest.scala` (sección *Integrante 4*): 5 pruebas de `detectarDirectoPar` y 5 de `detectarConIndicePar`. Verifican valores calculados a mano (pareja justo en el umbral, $k=1$ con empates, fragmentos repetidos), copias que cruzan la mitad del corpus, para detectar un mal desplazamiento de índices en la fusión, y la igualdad con su versión secuencial en un corpus al azar, con varios valores de `corte`.

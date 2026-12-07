@@ -137,9 +137,173 @@ llamados paso a paso. Para las funciones escritas con `for ... yield` se dice en
 qué operaciones de alto orden las traduce el compilador.
 
 =======================================================================
-## 1. `normalizar`, `fragmentos`, `huella` y `huellas` 
+## 1. `normalizar`, `fragmentos`, `huella` y `huellas`
+De las cuatro funciones de esta parte, solo `fragmentos` es recursiva, y por eso es la que se sigue con más cuidado, con la pila de llamados en cada paso. Las otras tres no tienen recursión propia: se apoyan en funciones de alto orden de las colecciones, que reciben otra función como argumento (`map`, `filter`) o en una expresión `for` que el compilador reescribe a `map`. Aun así, se muestra paso a paso qué hace cada una con un ejemplo pequeño.
 
-_Pendiente:
+### normalizar
+
+```scala
+def normalizar(texto: String): Vector[String] = {
+  // Todo lo que no es letra o dígito se vuelve un espacio, que separa palabras.
+  val limpio = texto.toLowerCase.map(c => if (c.isLetterOrDigit) c else ' ')
+  // Al partir por espacios pueden quedar cadenas vacías: se descartan.
+  limpio.split(' ').toVector.filter(palabra => palabra.nonEmpty)
+}
+```
+
+La función es una cadena de cuatro pasos, cada uno con la salida del anterior:
+
+1. `toLowerCase` pasa todo el texto a minúsculas.
+2. `map` recibe una función que mira cada carácter: si es letra o dígito lo deja igual, y si no, lo cambia por un espacio. El texto conserva el mismo largo.
+3. `split(' ')` parte el texto por cada espacio.
+4. `filter` recibe una condición (`palabra.nonEmpty`) y se queda con las piezas que no están vacías.
+
+El cuarto paso existe porque `split` también entrega piezas vacías. Si el texto empieza con un espacio, la primera pieza es vacía, y si hay dos espacios seguidos, entre ellos queda otra. Las vacías del final sí las descarta Java por su cuenta, pero las de adentro y las del principio hay que quitarlas.
+
+Traza con `normalizar("¡Hola, Mundo! 2026")`:
+
+| Paso | Operación | Resultado |
+|------|-----------|-----------|
+| 1 | `toLowerCase` | `"¡hola, mundo! 2026"` |
+| 2 | `map`: los signos pasan a espacio | `" hola  mundo  2026"` |
+| 3 | `split(' ')` | `Array("", "hola", "", "mundo", "", "2026")` |
+| 4 | `filter(nonEmpty)` | `Vector("hola", "mundo", "2026")` |
+
+En el paso 2 el `¡` del principio se volvió un espacio, y la coma y el espacio que le siguen dieron los dos espacios seguidos entre `hola` y `mundo`. Eso explica las tres piezas vacías del paso 3. Los dígitos sobreviven porque `isLetterOrDigit` los acepta, y por eso `2026` queda como una palabra.
+
+Con un texto de puros signos, por ejemplo `"¡?!"`, el paso 2 da tres espacios, `split` descarta todas las piezas vacías y el resultado es `Vector()`. Con la cadena vacía, `split` devuelve una sola pieza vacía, que el `filter` quita, y también sale `Vector()`.
+
+```mermaid
+flowchart LR
+    A["texto<br/>¡Hola, Mundo! 2026"] -->|"toLowerCase"| B["¡hola, mundo! 2026"]
+    B -->|"map: signo -> espacio"| C[" hola  mundo  2026"]
+    C -->|"split por espacio"| D["Array con piezas vacías"]
+    D -->|"filter nonEmpty"| E["Vector(hola, mundo, 2026)"]
+```
+
+### fragmentos
+
+```scala
+def fragmentos(ts: Vector[String], k: Int): Vector[Fragmento] =
+  // Caso base: no alcanzan k palabras para un fragmento (o k no es positivo).
+  if (k <= 0 || ts.length < k) Vector()
+  // Paso: el fragmento que empieza en la primera palabra, seguido de los que
+  // salen de quitarla.
+  else ts.take(k) +: fragmentos(ts.tail, k)
+```
+
+Es una recursión lineal, y se entiende con dos preguntas: ¿cuándo se detiene? y ¿qué queda pendiente en cada llamado?
+
+Se detiene cuando ya no alcanzan `k` palabras, porque con menos de `k` no se puede armar ningún fragmento. Mientras alcancen, cada llamado hace dos cosas: toma las primeras `k` palabras, que son el fragmento que empieza en la primera palabra, y se llama a sí mismo con el vector sin esa primera palabra (`ts.tail`), que tiene una palabra menos.
+
+Lo que queda pendiente en cada llamado es la operación `+:`, que pega el fragmento delante de lo que devuelva la llamada siguiente. Como esa operación no se puede hacer hasta que la llamada siguiente termine, cada llamado se queda esperando en la pila. Por eso es recursión lineal y no de cola.
+
+Para no confundir los llamados, les ponemos nombre en el ejemplo `fragmentos(Vector(a, b, c, d), 2)`:
+
+| Llamado | Parámetros | Qué deja pendiente |
+|---------|------------|--------------------|
+| F1 | `Vector(a, b, c, d)` y `k = 2` | anteponer el fragmento `Vector(a, b)` |
+| F2 | `Vector(b, c, d)` y `k = 2` | anteponer el fragmento `Vector(b, c)` |
+| F3 | `Vector(c, d)` y `k = 2` | anteponer el fragmento `Vector(c, d)` |
+| F4 | `Vector(d)` y `k = 2` | nada: es el caso base, porque 1 < 2 |
+
+Estado de la pila en cada paso, de abajo hacia arriba. Primero se apilan los llamados hasta llegar al caso base y luego se van resolviendo de arriba hacia abajo:
+
+| Paso | Qué ocurre | Pila después del paso | Valor devuelto |
+|------|------------|-----------------------|----------------|
+| 1 | se llama F1 | F1 | |
+| 2 | F1 tiene 4 ≥ 2 palabras y llama a F2 con la cola | F1, F2 | |
+| 3 | F2 tiene 3 ≥ 2 y llama a F3 | F1, F2, F3 | |
+| 4 | F3 tiene 2 ≥ 2 y llama a F4 | F1, F2, F3, F4 | |
+| 5 | F4 tiene 1 < 2: caso base | F1, F2, F3 | `Vector()` |
+| 6 | F3 antepone `Vector(c, d)` al resultado | F1, F2 | `Vector(Vector(c, d))` |
+| 7 | F2 antepone `Vector(b, c)` | F1 | `Vector(Vector(b, c), Vector(c, d))` |
+| 8 | F1 antepone `Vector(a, b)` | (vacía) | `Vector(Vector(a, b), Vector(b, c), Vector(c, d))` |
+
+La pila llegó a cuatro llamados al mismo tiempo, en el paso 4. Estos mismos pasos se comprobaron ejecutando una copia de la función que imprime cada llamada y cada retorno con su profundidad.
+
+```mermaid
+sequenceDiagram
+    participant F1 as F1 fragmentos(a,b,c,d)
+    participant F2 as F2 fragmentos(b,c,d)
+    participant F3 as F3 fragmentos(c,d)
+    participant F4 as F4 fragmentos(d)
+
+    F1->>F2: llama con la cola, pendiente (a,b)
+    F2->>F3: llama con la cola, pendiente (b,c)
+    F3->>F4: llama con la cola, pendiente (c,d)
+    Note over F4: 1 < 2, caso base
+    F4-->>F3: Vector()
+    F3-->>F2: Vector((c,d))
+    F2-->>F1: Vector((b,c),(c,d))
+    Note over F1: devuelve Vector((a,b),(b,c),(c,d))
+```
+
+Un segundo ejemplo, el del caso base inmediato: `fragmentos(Vector(a, b), 3)`. El documento tiene 2 palabras y piden fragmentos de 3, así que el primer llamado ya está en el caso base: la pila nunca pasa de un llamado y el resultado es `Vector()`.
+
+Y un tercero, con `fragmentos(Vector(a, b, c, d, e), 3)`, que da `Vector(Vector(a, b, c), Vector(b, c, d), Vector(c, d, e))`. Hay cuatro llamados, con vectores de 5, 4, 3 y 2 palabras; el último es el caso base. Otra vez la pila llega a cuatro.
+
+Los tres ejemplos siguen una misma fórmula. Para un documento de `t` palabras y fragmentos de `k`, el número máximo de llamados en la pila es
+
+```math
+\text{profundidad}(t, k) =
+\begin{cases}
+t - k + 2 & \text{si } t \geq k \\
+1 & \text{si } t < k
+\end{cases}
+```
+
+Hay `t - k + 1` llamados que arman un fragmento, más el del caso base. En el primer ejemplo, `4 - 2 + 2 = 4`; en el tercero, `5 - 3 + 2 = 4`; en el segundo, `2 < 3` y la profundidad es 1.
+
+Como la pila crece con el largo del documento, hay un límite. Lo probamos con documentos de una sola palabra repetida y `k = 4`, con la configuración de pila por defecto de la JVM (Java 21): 5 000 palabras funcionan y 10 000 lanzan `StackOverflowError`. En el proyecto los documentos tienen entre 300 y 1 000 palabras, así que hay un margen amplio. Una versión de cola, con un acumulador, no tendría este límite, pero se prefirió la lineal porque deja ver con claridad el argumento por inducción, que baja una palabra en cada paso.
+
+### huella
+
+```scala
+def huella(d: Documento, k: Int): Huella =
+  fragmentos(palabrasDoc(d), k).toSet
+```
+
+La huella tiene dos pasos. Primero se sacan las palabras del documento con `palabrasDoc` (el identificador no se usa) y se les pide los fragmentos con `fragmentos`, y después `toSet` convierte el vector en un conjunto. Un conjunto no guarda repetidos ni recuerda el orden, y esa es justo la idea de la huella: un fragmento que aparece tres veces cuenta una sola.
+
+Traza con el documento `("d", Vector(a, b, a, b, a))` y `k = 2`:
+
+| Paso | Operación | Resultado |
+|------|-----------|-----------|
+| 1 | `palabrasDoc(d)` | `Vector(a, b, a, b, a)` |
+| 2 | `fragmentos(..., 2)` | `Vector(Vector(a, b), Vector(b, a), Vector(a, b), Vector(b, a))` |
+| 3 | `toSet` | `Set(Vector(a, b), Vector(b, a))` |
+
+El paso 2 produce cuatro fragmentos, pero el `Vector(a, b)` sale en las posiciones 0 y 2, y el `Vector(b, a)` en las 1 y 3. Al pasar a conjunto, cada uno queda una sola vez y la huella tiene dos elementos, no cuatro. Si el documento no repite ningún fragmento, el conjunto conserva todos, y su tamaño es el de la lista de fragmentos.
+
+### huellas
+
+```scala
+def huellas(c: Corpus, k: Int): Vector[Huella] =
+  for (d <- c) yield huella(d, k)
+```
+
+Esta función no necesita recursión propia, porque lo único que hace es aplicar `huella` a cada documento. La expresión `for` con `yield` es una forma de escribir un `map`: el compilador la traduce exactamente a
+
+```scala
+c.map(d => huella(d, k))
+```
+
+Eso lo comprobamos pidiéndole al compilador la traducción. El `map` recibe una función, `d => huella(d, k)`, la aplica a cada documento del corpus y arma un vector nuevo con los resultados, en el mismo orden.
+
+Traza con un corpus de dos documentos y `k = 2`:
+
+| Posición | Documento | `huella(d, 2)` |
+|----------|-----------|----------------|
+| 0 | `("a", Vector(x, y, z))` | `Set(Vector(x, y), Vector(y, z))` |
+| 1 | `("b", Vector(y, z, w))` | `Set(Vector(y, z), Vector(z, w))` |
+
+El resultado es `Vector(Set(Vector(x, y), Vector(y, z)), Set(Vector(y, z), Vector(z, w)))`. Lo importante es que la huella de la posición `i` del resultado es la del documento de la posición `i` del corpus. Más adelante los documentos se identifican por su posición, así que si el orden se alterara, todo lo que sigue apuntaría a documentos equivocados. Y si un documento es demasiado corto, su huella es el conjunto vacío, pero sigue ocupando su lugar.
+
+```mermaid
+flowchart LR
+    C["corpus<br/>posición 0: a<br/>posición 1: b"] -->|"map: huella(d, k)"| H["huellas<br/>posición 0: huella de a<br/>posición 1: huella de b"]
+```
 
 =======================================================================
 ## 2. `jaccard`, `parejas`, `similitudes` y `similitudesPar` 

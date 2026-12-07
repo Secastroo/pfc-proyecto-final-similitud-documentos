@@ -501,7 +501,117 @@ $2|ps| / \text{corte}$ llamados.
 _Pendiente: 
 
 =======================================================================
-## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y sus versiones paralelas 
+## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y sus versiones paralelas
 
-_Pendiente: 
+
+Las funciones de este integrante (`ranking`, `detectarDirecto`, `detectarConIndice`, `detectarDirectoPar` y `detectarConIndicePar`) **no son recursivas**: no se llaman a sí mismas, así que su pila de llamadas no crece con la entrada. La recursión del proyecto está en funciones de otros integrantes (`fragmentos`, `similitudesPar`, etc.). Aquí se explica el enfoque de funciones de alto orden y se muestra cómo se despliega la pila de llamadas en cada paso, con un ejemplo pequeño.
+
+## 1. Enfoque: funciones de alto orden y composición
+
+- **`ranking`** es una tubería de tres funciones de alto orden sobre una colección inmutable: `filter` (se queda con las mediciones con $s\ge\tau$), `sortBy` (ordena con la clave $(-s,\,i,\,j)$) y `take` (trunca a $p$). No hay variables mutables, ciclos ni `return`.
+- **Los detectores** componen funciones puras: huellas, índice (solo en la versión indexada), parejas, similitudes y ranking. Cada etapa recibe un valor inmutable y entrega otro, y los `val` intermedios solo dan nombre a los resultados.
+- **Versiones paralelas**: tienen la misma forma y cambian `huellas`, `indiceInvertido` y `similitudes` por `huellasPar`, `indiceInvertidoPar` y `similitudesPar`. Como las funciones son puras, cambiar una etapa por otra equivalente no altera el resultado (transparencia referencial).
+
+## 2. Ejemplo pequeño
+
+Corpus de 4 documentos, con $k=2$, $\tau=0.25$ y $p=2$:
+
+| Documento | Palabras | Huella ($k=2$) |
+|---|---|---|
+| 0 | `x y z w` | $\{xy,\ yz,\ zw\}$ |
+| 1 | `x y z q` | $\{xy,\ yz,\ zq\}$ |
+| 2 | `y z w` | $\{yz,\ zw\}$ |
+| 3 | `m n` | $\{mn\}$ |
+
+Similitudes: $J(0,1)=\frac24=0.5$, $J(0,2)=\frac23$, $J(1,2)=\frac14$ y $0$ en las tres parejas con el documento 3.
+
+## 3. `ranking` paso a paso
+
+Entrada: las 6 mediciones $(0,1,0.5)$, $(0,2,0.667)$, $(1,2,0.25)$, $(0,3,0)$, $(1,3,0)$, $(2,3,0)$, con $\tau=0.25$ y $p=2$.
+
+| Paso | Pila de llamadas (de abajo hacia arriba) | Resultado |
+|---|---|---|
+| 1 | `ranking` | evalúa la guarda $p\le0$: falso, sigue por `else` |
+| 2 | `ranking` → `filter` → predicado `m._3 >= umbral` (una vez por medición) | $(0,1,0.5),\ (0,2,0.667),\ (1,2,0.25)$; se descartan las 3 con $s=0$ |
+| 3 | `ranking` → `sortBy` → clave $(-s,i,j)$ | claves $(-0.5,0,1),\ (-0.667,0,2),\ (-0.25,1,2)$ ordenadas: $(0,2,0.667),\ (0,1,0.5),\ (1,2,0.25)$ |
+| 4 | `ranking` → `take(2)` | $(0,2,0.667),\ (0,1,0.5)$ |
+| 5 | `ranking` | devuelve el vector del paso 4 |
+
+La pila nunca pasa de dos marcos, porque no hay recursión. El desempate por $(i,j)$ del paso 3 no se ve aquí porque no hay empates. Con ellos, la pareja de menor $(i,j)$ iría primero.
+
+## 4. `detectarConIndice` paso a paso
+
+```mermaid
+sequenceDiagram
+    participant D as detectarConIndice
+    participant H as huellas
+    participant I as indiceInvertido
+    participant P as parejasCandidatas
+    participant S as similitudes
+    participant R as ranking
+    D->>H: huellas(c, 2)
+    H-->>D: hs, 4 huellas
+    D->>I: indiceInvertido(hs)
+    I-->>D: idx, 5 fragmentos
+    D->>P: parejasCandidatas(idx)
+    P-->>D: ps, 3 parejas
+    D->>S: similitudes(hs, ps)
+    S-->>D: ss, 3 mediciones
+    D->>R: ranking(ss, 0.25, 2)
+    R-->>D: 2 mediciones
+```
+
+| Paso | Pila de llamadas | Valor calculado |
+|---|---|---|
+| 1 | `detectarConIndice` → `huellas` | `hs` = las 4 huellas de la tabla |
+| 2 | `detectarConIndice` → `indiceInvertido` | $xy\mapsto\{0,1\}$, $yz\mapsto\{0,1,2\}$, $zw\mapsto\{0,2\}$, $zq\mapsto\{1\}$, $mn\mapsto\{3\}$ |
+| 3 | `detectarConIndice` → `parejasCandidatas` | $(0,1),\ (0,2),\ (1,2)$; el documento 3 no aparece en ninguna |
+| 4 | `detectarConIndice` → `similitudes` → `jaccard` (una vez por pareja) | $(0,1,0.5),\ (0,2,0.667),\ (1,2,0.25)$ |
+| 5 | `detectarConIndice` → `ranking` | $(0,2,0.667),\ (0,1,0.5)$, como en la sección 3 |
+
+`detectarDirecto` hace lo mismo, pero sin los pasos 2 y 3: en el paso 4 usa `parejas(4)`, que son 6 parejas, y `similitudes` calcula también las 3 parejas con similitud 0. Esas 3 las elimina el `filter` de `ranking` porque $0<\tau$. Así se ve en la práctica la propiedad demostrada en el informe de corrección: ambos detectores terminan con el mismo ranking, y el índice solo evita calcular parejas que iban a descartarse.
+
+## 5. Versiones paralelas: árbol de tareas
+
+Las dos versiones paralelas tienen esta forma:
+
+```scala
+def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int, corte: Int): Vector[Medicion] = {
+  val hs = huellasPar(c, k)
+  val ps = parejas(c.length)
+  ranking(similitudesPar(hs, ps, corte), umbral, p)
+}
+
+def detectarConIndicePar(c: Corpus, k: Int, umbral: Double, p: Int, corte: Int): Vector[Medicion] = {
+  val hs = huellasPar(c, k)
+  val idx = indiceInvertidoPar(hs)
+  val ps = parejasCandidatas(idx)
+  ranking(similitudesPar(hs, ps, corte), umbral, p)
+}
+```
+
+En `detectarDirectoPar` con `corte = 4` sobre el mismo corpus, el trabajo se reparte así (suponiendo que `similitudesPar` resuelve de forma secuencial los bloques con menos de `corte` parejas):
+
+```mermaid
+flowchart TD
+    A["detectarDirectoPar(c, 2, 0.25, 2, 4)"] --> B["huellasPar(c, 2)"]
+    B --> B1["huellas docs 0 y 1"]
+    B --> B2["huellas docs 2 y 3"]
+    A --> C["parejas(4): 6 parejas, secuencial"]
+    A --> D["similitudesPar(hs, ps, 4)"]
+    D --> D1["3 parejas, secuencial"]
+    D --> D2["3 parejas, secuencial"]
+    A --> E["ranking: secuencial"]
+```
+
+- Las dos ramas de `huellasPar` y las dos de `similitudesPar` corren en paralelo mediante `parallel`. Cada rama no comparte estado mutable con la otra, y el vector final se arma concatenando los resultados en orden.
+- En `detectarConIndicePar` el árbol es igual, con `indiceInvertidoPar` entre las huellas y las parejas candidatas: dos mitades en paralelo que se unen con `fusionar`, con la mitad derecha desplazada.
+- `parejas`, `parejasCandidatas` y `ranking` quedan secuenciales. `ranking` opera sobre pocas mediciones tras el filtro, y repartirlo costaría más en tareas de lo que ahorraría.
+
+## 6. Qué conceptos del curso se usan
+
+- **Inmutabilidad y transparencia referencial**: ninguna función modifica sus argumentos, por lo que el orden de ejecución de las ramas paralelas no afecta el resultado.
+- **Funciones de alto orden**: `filter`, `sortBy` y `take` reciben funciones o parámetros y reemplazan a los ciclos.
+- **Composición**: cada detector es una cadena de etapas, de modo que la versión paralela se obtiene cambiando etapas, no reescribiendo el algoritmo.
+- **Paralelismo de datos y de tareas**: se reparten documentos y parejas. La parte secuencial, que son las parejas candidatas y el ranking, limita la aceleración según la ley de Amdahl (ver el informe de paralelización).
 

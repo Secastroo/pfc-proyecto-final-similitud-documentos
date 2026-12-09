@@ -168,8 +168,8 @@ flowchart LR
     C["corpus<br/>posición 0: a<br/>posición 1: b"] -->|"map: huella(d, k)"| H["huellas<br/>posición 0: huella de a<br/>posición 1: huella de b"]
 ```
 
-=======================================================================
-## 2. `jaccard`, `parejas`, `similitudes` y `similitudesPar` 
+---
+## 2. `jaccard`, `parejas`, `similitudes` y `similitudesPar`
 
 ### 2.1. `jaccard`: sin recursión, con funciones de alto orden
 
@@ -358,7 +358,7 @@ Aquí son 3 niveles, que se ven en el árbol. Con $|ps| = 79\,800$ y
 número de tareas sí crece al bajar el corte: hay del orden de
 $2|ps| / \text{corte}$ llamados.
 
-=======================================================================
+---
 ## 3. `indiceInvertido`, `parejasCandidatas`, `fusionar` e `indiceInvertidoPar`
 
 De las cuatro funciones de esta parte, solo `fusionar` es recursiva, con una función interna `aux` que hace **recursión de cola**. `indiceInvertido` y `parejasCandidatas` se escriben con expresiones `for` que el compilador traduce a funciones de alto orden, e `indiceInvertidoPar` reparte el trabajo en dos tareas con `parallel`. Las cuatro se siguen sobre el mismo ejemplo, para que se vea cómo encajan.
@@ -530,19 +530,19 @@ flowchart TD
     E --> F["ab→{0} bc→{0,1} cd→{1,3} xy→{2,3}"]
 ```
 
-=======================================================================
+---
 ## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y sus versiones paralelas
 
 
 Las funciones de este integrante (`ranking`, `detectarDirecto`, `detectarConIndice`, `detectarDirectoPar` y `detectarConIndicePar`) **no son recursivas**: no se llaman a sí mismas, así que su pila de llamadas no crece con la entrada. La recursión del proyecto está en funciones de otros integrantes (`fragmentos`, `similitudesPar`, etc.). Aquí se explica el enfoque de funciones de alto orden y se muestra cómo se despliega la pila de llamadas en cada paso, con un ejemplo pequeño.
 
-## 1. Enfoque: funciones de alto orden y composición
+### 4.1. Enfoque: funciones de alto orden y composición
 
 - **`ranking`** es una tubería de tres funciones de alto orden sobre una colección inmutable: `filter` (se queda con las mediciones con $s\ge\tau$), `sortBy` (ordena con la clave $(-s,\,i,\,j)$) y `take` (trunca a $p$). No hay variables mutables, ciclos ni `return`.
 - **Los detectores** componen funciones puras: huellas, índice (solo en la versión indexada), parejas, similitudes y ranking. Cada etapa recibe un valor inmutable y entrega otro, y los `val` intermedios solo dan nombre a los resultados.
 - **Versiones paralelas**: tienen la misma forma y cambian `huellas`, `indiceInvertido` y `similitudes` por `huellasPar`, `indiceInvertidoPar` y `similitudesPar`. Como las funciones son puras, cambiar una etapa por otra equivalente no altera el resultado (transparencia referencial).
 
-## 2. Ejemplo pequeño
+### 4.2. Ejemplo pequeño
 
 Corpus de 4 documentos, con $k=2$, $\tau=0.25$ y $p=2$:
 
@@ -555,7 +555,7 @@ Corpus de 4 documentos, con $k=2$, $\tau=0.25$ y $p=2$:
 
 Similitudes: $J(0,1)=\frac24=0.5$, $J(0,2)=\frac23$, $J(1,2)=\frac14$ y $0$ en las tres parejas con el documento 3.
 
-## 3. `ranking` paso a paso
+### 4.3. `ranking` paso a paso
 
 Entrada: las 6 mediciones $(0,1,0.5)$, $(0,2,0.667)$, $(1,2,0.25)$, $(0,3,0)$, $(1,3,0)$, $(2,3,0)$, con $\tau=0.25$ y $p=2$.
 
@@ -569,7 +569,7 @@ Entrada: las 6 mediciones $(0,1,0.5)$, $(0,2,0.667)$, $(1,2,0.25)$, $(0,3,0)$, $
 
 La pila nunca pasa de dos marcos, porque no hay recursión. El desempate por $(i,j)$ del paso 3 no se ve aquí porque no hay empates. Con ellos, la pareja de menor $(i,j)$ iría primero.
 
-## 4. `detectarConIndice` paso a paso
+### 4.4. `detectarConIndice` paso a paso
 
 ```mermaid
 sequenceDiagram
@@ -597,11 +597,11 @@ sequenceDiagram
 | 2 | `detectarConIndice` → `indiceInvertido` | $xy\mapsto\{0,1\}$, $yz\mapsto\{0,1,2\}$, $zw\mapsto\{0,2\}$, $zq\mapsto\{1\}$, $mn\mapsto\{3\}$ |
 | 3 | `detectarConIndice` → `parejasCandidatas` | $(0,1),\ (0,2),\ (1,2)$; el documento 3 no aparece en ninguna |
 | 4 | `detectarConIndice` → `similitudes` → `jaccard` (una vez por pareja) | $(0,1,0.5),\ (0,2,0.667),\ (1,2,0.25)$ |
-| 5 | `detectarConIndice` → `ranking` | $(0,2,0.667),\ (0,1,0.5)$, como en la sección 3 |
+| 5 | `detectarConIndice` → `ranking` | $(0,2,0.667),\ (0,1,0.5)$, como en la sección 4.3 |
 
 `detectarDirecto` hace lo mismo, pero sin los pasos 2 y 3: en el paso 4 usa `parejas(4)`, que son 6 parejas, y `similitudes` calcula también las 3 parejas con similitud 0. Esas 3 las elimina el `filter` de `ranking` porque $0<\tau$. Así se ve en la práctica la propiedad demostrada en el informe de corrección: ambos detectores terminan con el mismo ranking, y el índice solo evita calcular parejas que iban a descartarse.
 
-## 5. Versiones paralelas: árbol de tareas
+### 4.5. Versiones paralelas: árbol de tareas
 
 Las dos versiones paralelas tienen esta forma:
 
@@ -638,7 +638,7 @@ flowchart TD
 - En `detectarConIndicePar` el árbol es igual, con `indiceInvertidoPar` entre las huellas y las parejas candidatas: dos mitades en paralelo que se unen con `fusionar`, con la mitad derecha desplazada.
 - `parejas`, `parejasCandidatas` y `ranking` quedan secuenciales. `ranking` opera sobre pocas mediciones tras el filtro, y repartirlo costaría más en tareas de lo que ahorraría.
 
-## 6. Qué conceptos del curso se usan
+### 4.6. Qué conceptos del curso se usan
 
 - **Inmutabilidad y transparencia referencial**: ninguna función modifica sus argumentos, por lo que el orden de ejecución de las ramas paralelas no afecta el resultado.
 - **Funciones de alto orden**: `filter`, `sortBy` y `take` reciben funciones o parámetros y reemplazan a los ciclos.

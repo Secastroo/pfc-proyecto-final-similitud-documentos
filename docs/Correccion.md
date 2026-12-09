@@ -7,14 +7,12 @@ Notación: $H_k(d)$ es la huella de $d$, $J(A, B)$ el índice de Jaccard y
 $P_f$ el programa que calcula la función $f$. Se demuestra en cada caso que
 $\forall a : P_f(a) == f(a)$.
 
-=======================================================================
-## 1. `normalizar`, `fragmentos`, `huella` y `huellas` 
-
-## Procesamiento de documentos: normalizar, fragmentos, huella, huellas y huellasPar
+---
+## 1. `normalizar`, `fragmentos`, `huella`, `huellas` y `huellasPar`
 
 Aquí queremos convencernos, con argumentos y no solo con pruebas, de que cada una de estas funciones hace lo que el enunciado pide. Como en los demás informes, la herramienta para lo recursivo es la inducción. Para `fragmentos` el caso base es un vector más corto que `k` y el paso de inducción añade una palabra al frente. Al final se demuestran las dos propiedades que sostienen el diseño y que corresponden a esta parte: el tamaño de la huella y su relación con el número de fragmentos.
 
-### 0. Notación
+### 1.0. Notación
 
 Un documento es $d = \langle id, ts \rangle$, con $ts = \langle w_0, w_1, \ldots, w_{t-1} \rangle$ y $t = |ts|$ palabras. Dado un entero $k \geq 1$, el fragmento que empieza en la posición $i$ es
 
@@ -34,7 +32,7 @@ F_k(ts) =
 H_k(d) = \{\, g_i : 0 \leq i \leq t - k \,\}
 ```
 
-### 1. normalizar
+### 1.1. normalizar
 
 Lo que se pide es el vector de las palabras del texto, en minúsculas, sin signos de puntuación y sin cadenas vacías, donde solo se conservan letras y dígitos y cualquier otro carácter separa palabras.
 
@@ -61,7 +59,7 @@ De esta descripción salen las propiedades que pide el enunciado:
 * Los dígitos se conservan, porque están en $A$: `"2026"` es una palabra.
 * Una cadena sin ningún carácter de $A$ no tiene bloques, y el resultado es el vector vacío, que es lo que se espera de `""` y de `"¡?!"`.
 
-### 2. fragmentos
+### 1.2. fragmentos
 
 La especificación es $F_k(ts)$ para $k \geq 1$. Queremos demostrar:
 
@@ -99,7 +97,7 @@ Algunas consecuencias:
 * Orden: en la posición $j$ del resultado está $g_j$, porque el paso corre los fragmentos de la cola una posición a la derecha al anteponer $g_0$.
 * El caso $k \leq 0$ queda fuera de la especificación, que pide $k \geq 1$. El programa lo trata como caso base y devuelve el vector vacío. Sin esa guarda, con $k = 0$ la condición $t < k$ nunca se cumpliría y la recursión seguiría hasta intentar quitar la cola de un vector vacío.
 
-### 3. huella
+### 1.3. huella
 
 La especificación es $H_k(d)$. El programa es `fragmentos(palabrasDoc(d), k).toSet`. Como $\text{palabrasDoc}(d) = ts$ y, por el punto anterior, $\text{fragmentos}(ts, k) = F_k(ts) = \langle g_0, \ldots, g_{t-k} \rangle$, el programa devuelve el conjunto de los elementos de esa secuencia, que es $\{g_i : 0 \leq i \leq t - k\} = H_k(d)$. $\blacksquare$
 
@@ -130,7 +128,7 @@ Esto prueba las dos direcciones. $\blacksquare$
 
 Dos ejemplos. Con las palabras $a, b, a, b, a$ y $k = 2$, hay $t - k + 1 = 4$ fragmentos, pero $g_0 = g_2 = (a, b)$ y $g_1 = g_3 = (b, a)$, así que $|H_2(d)| = 2 < 4$. Con diez palabras todas distintas y $k = 3$, no hay repetidos y $|H_3(d)| = 10 - 3 + 1 = 8$, con igualdad. Los dos casos están en las pruebas.
 
-### 4. huellas
+### 1.4. huellas
 
 La especificación pide una huella por documento, en el mismo orden del corpus. Para un corpus $C = \langle d_0, \ldots, d_{n-1} \rangle$:
 
@@ -152,7 +150,7 @@ Concluimos por inducción que $\text{huellas}(C, k) = \text{Huellas}(C, k)$. $\b
 
 De la demostración sale lo que más importa para el resto del proyecto: la salida tiene $n$ elementos y, para cada posición $i$, $\text{huellas}(C, k)(i) = H_k(C(i))$. Como los documentos se identifican por su posición en el corpus, esa correspondencia es la que hace que las parejas y el índice apunten a los documentos correctos. Un documento demasiado corto aporta el conjunto vacío, pero no se omite, y por eso no se corre ninguna posición.
 
-### 5. huellasPar
+### 1.5. huellasPar
 
 La versión paralela debe dar exactamente lo mismo que la secuencial:
 
@@ -190,7 +188,7 @@ Falta ver que `parallel` no cambia los valores. `parallel(a, b)` evalúa `a` en 
 
 Sobre las posiciones, que es donde pueden esconderse los errores: el elemento $j$ de $hd$ es la huella del documento $\text{derecha}(j) = C(m + j)$, y en $hi \mathbin{+\!+} hd$ queda en la posición $m + j$, porque $hi$ tiene $m$ elementos. La posición en el resultado es la del documento en el corpus, sin ningún desplazamiento que corregir. Eso exige respetar el orden: si se concatenara $hd \mathbin{+\!+} hi$, las dos mitades quedarían cambiadas. El caso del corpus vacío, o de un solo documento, también funciona: la mitad izquierda queda vacía y su huella es el vector vacío.
 
-### 6. Casos de prueba
+### 1.6. Casos de prueba
 
 Cada función tiene cinco casos de prueba con valor esperado conocido, que se ejecutan al construir el proyecto con `./gradlew test`. Las de las cuatro primeras están en `SimilitudTest.scala` y las de `huellasPar` en `SimilitudParTest.scala`.
 
@@ -202,7 +200,7 @@ Cada función tiene cinco casos de prueba con valor esperado conocido, que se ej
 | `huellas` | corpus vacío; la huella de cada documento en el orden del corpus; un documento corto deja una huella vacía en su posición; dos copias del mismo documento tienen huellas iguales; coincide con calcular cada huella por separado en un corpus al azar |
 | `huellasPar` | corpus vacío; un solo documento; cinco documentos, con mitades de dos y de tres, conservando el orden; da lo mismo que la secuencial en un corpus al azar de 60 documentos; con `k` mayor que todos los documentos quedan huellas vacías |
 
-### 7. Resumen
+### 1.7. Resumen
 
 | Función | Qué se demostró | Cómo |
 |---------|-----------------|------|
@@ -212,8 +210,8 @@ Cada función tiene cinco casos de prueba con valor esperado conocido, que se ej
 | `huellas` | una huella por documento, en la posición de su documento | inducción sobre el número de documentos |
 | `huellasPar` | da exactamente lo mismo que `huellas`, conservando las posiciones | el `map` se reparte sobre la concatenación y las funciones son puras |
 
-======================================================================= 
-## 2. `jaccard`, `parejas`, `similitudes` y `similitudesPar` 
+---
+## 2. `jaccard`, `parejas`, `similitudes` y `similitudesPar`
 
 ### 2.1. `jaccard`
 
@@ -414,7 +412,7 @@ esperado se puede verificar a mano. Corren con `./gradlew test`.
 | `similitudesPar` | corte 0 | termina y coincide con la secuencial |
 | `similitudesPar` | 190 parejas al azar, cortes 1, 10 y 1000 | idéntico a `similitudes` |
 
-======================================================================= 
+---
 
 ## 3. `indiceInvertido`, `parejasCandidatas`, `fusionar` e `indiceInvertidoPar`
 
@@ -633,8 +631,8 @@ Cinco por función. Los de `indiceInvertido` y `parejasCandidatas` están en `Si
 | `indiceInvertidoPar` | cinco huellas, con vacías en medio | `ab → {0,2,4}`, `cd → {4}` |
 | `indiceInvertidoPar` | $n$ de 0 a 33 y $k$ de 1 a 3, al azar | idéntico a `indiceInvertido` |
 
-=======================================================================
-## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y versiones paralelas 
+---
+## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y versiones paralelas
 
 Notación: $P=\{(i,j)\mid 0\le i\lt j\lt n\}$ es el conjunto de parejas, $H_i=H_k(d_i)$, $s(i,j)=J(H_i,H_j)$ y $P_c\subseteq P$ el conjunto de parejas candidatas. Una medición es $m=(i,j,s(i,j))$.
 
@@ -712,7 +710,7 @@ Los cuatro detectores son la misma tubería de etapas puras; las versiones paral
 **Conservación del resultado.** Todas las funciones son puras (sin variables mutables ni estado compartido), por lo que se puede sustituir cada etapa por otra *extensionalmente igual* (transparencia referencial). Basta verificar que cada etapa paralela es igual a la secuencial:
 
 - `huellasPar(c,k) = huellas(c,k)`: cada documento se resume sin mirar a los demás; dividir en dos mitades y concatenar conserva el orden.
-- `similitudesPar(hs,ps,corte) = similitudes(hs,ps)` para `corte` $\ge 1$, por inducción sobre $|ps|$: si $|ps|\lt $ `corte` se llama a la secuencial. Si no, $ps=ps_1\mathbin{+\!\!+}ps_2$ con $|ps_1|,|ps_2|\lt |ps|$, y por hipótesis inductiva `similitudesPar` sobre cada mitad es `similitudes` de esa mitad. `similitudes` es un `map` por pareja, así que `similitudes(ps₁ ++ ps₂) = similitudes(ps₁) ++ similitudes(ps₂)`.
+- `similitudesPar(hs,ps,corte) = similitudes(hs,ps)` para todo valor de `corte`, por inducción fuerte sobre $|ps|$: si $|ps| \le$ `corte` o $|ps| < 2$ se llama a la secuencial (ver la sección 2.4). Si no, $ps=ps_1\mathbin{+\!\!+}ps_2$ con $|ps_1|,|ps_2|\lt |ps|$, y por hipótesis inductiva `similitudesPar` sobre cada mitad es `similitudes` de esa mitad. `similitudes` es un `map` por pareja, así que `similitudes(ps₁ ++ ps₂) = similitudes(ps₁) ++ similitudes(ps₂)`.
 - `indiceInvertidoPar(hs) = indiceInvertido(hs)` como mapas: la fusión es la unión de conjuntos por fragmento, con las posiciones de la mitad derecha desplazadas por $|hs_1|$.
 
 Con esto, `detectarDirectoPar(c,k,τ,p,corte) = detectarDirecto(c,k,τ,p)` y `detectarConIndicePar(c,k,τ,p,corte) = detectarConIndice(c,k,τ,p)`; por el teorema, las cuatro versiones coinciden para $\tau>0$. Nótese que aun si las etapas paralelas devolvieran las mediciones en otro orden, `ranking` lo normaliza.

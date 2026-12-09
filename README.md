@@ -17,11 +17,11 @@ considera que no hizo parte del proyecto y su nota individual es 0.0, por más
 commits que tenga. Si falta alguno, la entrega se sanciona con el 20 % de la
 nota.
 
-| Nombre completo               | Código  |
-|-------------------------------|---------|
-| Santiago Velandia Lozano      | 2559822 |
+| Nombre completo              | Código  |
+|------------------------------|---------|
+| Santiago Velandia Lozano     | 2559822 |
 | David Alejandro López Álvarez | 2559790 |
-| Juaan Stevan Cataño Hernandez | 2559832 |
+| Juan Stevan Cataño Hernandez | 2559832 |
 |Sebastian Castro Cárdenas|2559772|
 
 ## El problema, en una línea

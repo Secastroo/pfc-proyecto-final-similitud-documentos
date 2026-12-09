@@ -1,142 +1,5 @@
-# Algoritmo Factorial con Recursión de Cola
+# Informe de proceso
 
-## Definición del Algoritmo
-
-```Scala
-def factorial(n: Int): BigInt = {
-  @annotation.tailrec
-  def loop(x: Int, acumulador: BigInt): BigInt = {
-    if (x <= 1) acumulador
-    else loop(x - 1, acumulador * x)
-  }
-  loop(n, 1)
-}
-```
-
-* La función `factorial` calcula el factorial de un número `n` utilizando **recursión de cola**.
-* La función interna `loop` es la que hace la recursión:
-
-  * Recibe dos parámetros:
-
-    * `x`: el valor actual decreciente hasta llegar a 1.
-    * `acumulador`: donde se guarda el resultado parcial en cada paso.
-* El decorador `@annotation.tailrec` obliga a que la función sea optimizada como recursión de cola, es decir, **no se acumulan llamados en la pila**.
-
-## Explicación paso a paso
-
-### Caso base
-
-```Scala
-if (x <= 1) acumulador
-```
-
-Cuando `x` llega a `1`, la función retorna directamente el valor acumulado, evitando más llamadas.
-
-### Caso recursivo
-
-```Scala
-loop(x - 1, acumulador * x)
-```
-
-En cada llamada:
-
-* Se reduce el valor de `x` en 1.
-* Se multiplica el acumulador por `x` y se pasa a la siguiente iteración.
-* Como es recursión de cola, la llamada recursiva es la **última instrucción** en ejecutarse, lo que permite a Scala optimizar la pila.
-
----
-
-## Llamados de pila en recursión de cola
-
-Ejemplo:
-
-```Scala
-factorial(5)
-```
-
-### Paso 1: Llamada inicial
-
-```Scala
-loop(5, 1)
-```
-
-### Paso 2: Primera iteración
-
-```Scala
-loop(4, 5)   // acumulador = 1 * 5
-```
-
-### Paso 3: Segunda iteración
-
-```Scala
-loop(3, 20)  // acumulador = 5 * 4
-```
-
-### Paso 4: Tercera iteración
-
-```Scala
-loop(2, 60)  // acumulador = 20 * 3
-```
-
-### Paso 5: Cuarta iteración
-
-```Scala
-loop(1, 120) // acumulador = 60 * 2
-```
-
-### Paso 6: Caso base
-
-```Scala
-return 120
-```
-
----
-
-## Diferencia con recursión normal
-
-* En **recursión normal** cada llamada queda en la pila esperando a que termine la siguiente, lo que puede causar desbordamiento si `n` es muy grande.
-* En **recursión de cola**, el compilador transforma el proceso en un **bucle optimizado**, por lo que no se guarda cada llamada en la pila y el algoritmo puede ejecutarse para valores muy grandes sin problema.
-
----
-
-## Ejemplo de uso
-
-```Scala
-val resultado = factorial(5)
-println(resultado)  // 120
-```
-
-El resultado de `factorial(5)` es `120`.
-
-
-## Diagrama de llamados de pila con recursión de cola
-
-```mermaid
-sequenceDiagram
-    participant Main as factorial(5)
-    participant L1 as loop(5, 1)
-    participant L2 as loop(4, 5)
-    participant L3 as loop(3, 20)
-    participant L4 as loop(2, 60)
-    participant L5 as loop(1, 120)
-
-    Main->>L1: llamada inicial
-    L1->>L2: tail call con (4, 5)
-    L2->>L3: tail call con (3, 20)
-    L3->>L4: tail call con (2, 60)
-    L4->>L5: tail call con (1, 120)
-    L5-->>Main: return 120
-```
-# Informe de procesos
-
-Proyecto final — Detección de similitud entre documentos.
-Los integrantes están en el `README.md` de la raíz.
-
-Para cada función recursiva se toma un ejemplo pequeño y se sigue la pila de
-llamados paso a paso. Para las funciones escritas con `for ... yield` se dice en
-qué operaciones de alto orden las traduce el compilador.
-
-=======================================================================
 ## 1. `normalizar`, `fragmentos`, `huella` y `huellas`
 De las cuatro funciones de esta parte, solo `fragmentos` es recursiva, y por eso es la que se sigue con más cuidado, con la pila de llamados en cada paso. Las otras tres no tienen recursión propia: se apoyan en funciones de alto orden de las colecciones, que reciben otra función como argumento (`map`, `filter`) o en una expresión `for` que el compilador reescribe a `map`. Aun así, se muestra paso a paso qué hace cada una con un ejemplo pequeño.
 
@@ -496,9 +359,176 @@ número de tareas sí crece al bajar el corte: hay del orden de
 $2|ps| / \text{corte}$ llamados.
 
 =======================================================================
-## 3. `indiceInvertido`, `parejasCandidatas`, `fusionar` e `indiceInvertidoPar` 
+## 3. `indiceInvertido`, `parejasCandidatas`, `fusionar` e `indiceInvertidoPar`
 
-_Pendiente: 
+De las cuatro funciones de esta parte, solo `fusionar` es recursiva, con una función interna `aux` que hace **recursión de cola**. `indiceInvertido` y `parejasCandidatas` se escriben con expresiones `for` que el compilador traduce a funciones de alto orden, e `indiceInvertidoPar` reparte el trabajo en dos tareas con `parallel`. Las cuatro se siguen sobre el mismo ejemplo, para que se vea cómo encajan.
+
+**Ejemplo.** Cuatro huellas con $k = 2$. Para abreviar, `ab` es el fragmento `Vector("a", "b")`:
+
+| Posición | Huella |
+|---|---|
+| 0 | $\{ab,\ bc\}$ |
+| 1 | $\{bc,\ cd\}$ |
+| 2 | $\{xy\}$ |
+| 3 | $\{cd,\ xy\}$ |
+
+### 3.1. `indiceInvertido`: un `for` y un `groupBy`
+
+```scala
+def indiceInvertido(hs: Vector[Huella]): Indice = {
+  val pares = for {
+    (h, i) <- hs zip (0 until hs.length)
+    g <- h
+  } yield (g, i)
+  pares.groupBy(_._1).map { case (g, ps) => (g, ps.map(_._2).toSet) }
+}
+```
+
+No hay recursión. El compilador traduce el `for` con dos generadores a un `flatMap` por fuera y un `map` por dentro (el patrón `(h, i)` añade un `withFilter` que solo comprueba que el elemento sea una pareja):
+
+```scala
+(hs zip (0 until hs.length))
+  .withFilter { case (h, i) => true }
+  .flatMap { case (h, i) => h.map(g => (g, i)) }
+```
+
+Despliegue con el ejemplo:
+
+| Paso | Operación | Resultado |
+|---|---|---|
+| 1 | `hs zip (0 until 4)` | `(H0, 0), (H1, 1), (H2, 2), (H3, 3)`: cada huella con su posición |
+| 2 | `flatMap`: cada fragmento con la posición de su huella | `(ab,0), (bc,0), (bc,1), (cd,1), (xy,2), (cd,3), (xy,3)` |
+| 3 | `groupBy(_._1)`: se agrupan por fragmento | `ab → [(ab,0)]`, `bc → [(bc,0),(bc,1)]`, `cd → [(cd,1),(cd,3)]`, `xy → [(xy,2),(xy,3)]` |
+| 4 | `map`: de cada grupo se guardan las posiciones, como conjunto | `ab → {0}`, `bc → {0,1}`, `cd → {1,3}`, `xy → {2,3}` |
+
+El paso 1 es el que identifica cada documento por su posición en el corpus. Una huella vacía no produce ninguna pareja en el paso 2, así que no aporta claves, pero tampoco corre las posiciones de las demás, porque la posición la pone el `zip` y no un contador.
+
+```mermaid
+flowchart LR
+    A["hs zip posiciones"] -->|"flatMap: (g, i)"| B["7 parejas (fragmento, posición)"]
+    B -->|"groupBy fragmento"| C["4 grupos"]
+    C -->|"map: posiciones a Set"| D["ab→{0}<br/>bc→{0,1}<br/>cd→{1,3}<br/>xy→{2,3}"]
+```
+
+### 3.2. `parejasCandidatas`: tres generadores y un filtro
+
+```scala
+def parejasCandidatas(idx: Indice): Vector[Pareja] = {
+  val todas = for {
+    docs <- idx.values.toVector
+    i <- docs.toVector
+    j <- docs.toVector
+    if i < j
+  } yield (i, j)
+  todas.distinct.sorted
+}
+```
+
+Traducción del `for`:
+
+```scala
+idx.values.toVector.flatMap(docs =>
+  docs.toVector.flatMap(i =>
+    docs.toVector.withFilter(j => i < j).map(j => (i, j))))
+```
+
+Para cada conjunto del índice se forman todas las parejas $(i, j)$ de documentos de ese conjunto, y el `withFilter` deja solo las que tienen $i < j$. Con el ejemplo:
+
+| Conjunto del índice | Parejas con $i < j$ |
+|---|---|
+| `ab → {0}` | ninguna: un documento solo no forma pareja |
+| `bc → {0,1}` | `(0,1)` |
+| `cd → {1,3}` | `(1,3)` |
+| `xy → {2,3}` | `(2,3)` |
+
+`todas` queda con `(0,1), (1,3), (2,3)`. En este ejemplo no hay repetidas, pero si dos documentos comparten varios fragmentos la misma pareja sale una vez por cada fragmento. `distinct` deja una sola copia y `sorted` las ordena lexicográficamente, así que el resultado no depende del orden en que el `Map` entregue sus valores.
+
+De las $\binom{4}{2} = 6$ parejas posibles quedan 3. Las otras tres, `(0,2)`, `(0,3)` y `(1,2)`, no comparten ningún fragmento y su similitud es 0 sin calcularla.
+
+### 3.3. `fusionar`: recursión de cola
+
+```scala
+def fusionar(i1: Indice, i2: Indice): Indice = {
+  def aux(entradas: List[(Fragmento, Set[Int])], acc: Indice): Indice = {
+    entradas match {
+      case Nil => acc
+      case (g, docs) :: resto => aux(resto, acc + (g -> (acc.getOrElse(g, Set.empty[Int]) ++ docs)))
+    }
+  }
+  aux(i2.toList, i1)
+}
+```
+
+`aux` recorre las entradas de `i2` una por una y las va agregando al acumulador `acc`, que empieza siendo `i1`. Usa reconocimiento de patrones sobre la lista:
+
+- **Caso base,** `Nil`: no quedan entradas y se devuelve el acumulador.
+- **Caso recursivo,** `(g, docs) :: resto`: si `g` ya estaba en `acc` se unen los dos conjuntos; si no, `getOrElse` da el conjunto vacío y la entrada se agrega tal cual. Después se sigue con `resto`.
+
+El llamado recursivo `aux(resto, ...)` es **lo último** que hace `aux`: no queda ninguna operación pendiente cuando vuelve. Es recursión de cola, y el compilador de Scala la convierte en un ciclo, así que la pila no crece con el número de entradas.
+
+Ejemplo, tomado de `indiceInvertidoPar` (sección 3.4): `i1 = {ab→{0}, bc→{0,1}, cd→{1}}` e `i2 = {xy→{2,3}, cd→{3}}`.
+
+| Paso | Llamado | `entradas` | `acc` después del paso |
+|---|---|---|---|
+| 1 | `aux(i2.toList, i1)` | `[(xy,{2,3}), (cd,{3})]` | `xy` no está en `acc`: se agrega `xy→{2,3}` |
+| 2 | `aux(resto, acc)` | `[(cd,{3})]` | `cd` ya está con `{1}`: queda `cd→{1} ∪ {3} = {1,3}` |
+| 3 | `aux(resto, acc)` | `Nil` | caso base: devuelve `acc` |
+
+Resultado: `{ab→{0}, bc→{0,1}, cd→{1,3}, xy→{2,3}}`.
+
+Como es recursión de cola, cada llamado **reemplaza** al anterior en la pila en vez de apilarse encima: en todo momento hay un solo marco de `aux`.
+
+```mermaid
+sequenceDiagram
+    participant F as fusionar(i1, i2)
+    participant A1 as aux([xy, cd], i1)
+    participant A2 as aux([cd], acc1)
+    participant A3 as aux(Nil, acc2)
+
+    F->>A1: llamado inicial
+    A1->>A2: tail call: agrega xy→{2,3}
+    A2->>A3: tail call: cd→{1} ∪ {3}
+    Note over A3: Nil, caso base
+    A3-->>F: acc2 (A1 y A2 ya no están en la pila)
+```
+
+El orden en que `i2.toList` entrega las entradas no cambia el resultado: cada fragmento aparece una sola vez en `i2`, y la unión de conjuntos es conmutativa y asociativa.
+
+### 3.4. `indiceInvertidoPar`: dos mitades y un desplazamiento
+
+```scala
+def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+  def desplazar(idx: Indice, n: Int): Indice =
+    idx.map { case (g, docs) => (g, docs.map(d => d + n)) }
+
+  val mitad = hs.length / 2
+  val (izq, der) = hs.splitAt(mitad)
+  val (iIzq, iDer) = parallel(indiceInvertido(izq), desplazar(indiceInvertido(der), mitad))
+  fusionar(iIzq, iDer)
+}
+```
+
+No es recursiva: hace una sola división en dos tareas. `parallel` lanza la mitad derecha como tarea del `ForkJoinPool` y calcula la izquierda en el hilo actual. Con el ejemplo, `mitad = 2`:
+
+| Paso | Hilo | Operación | Resultado |
+|---|---|---|---|
+| 1 | actual | `splitAt(2)` | `izq = [H0, H1]`, `der = [H2, H3]` |
+| 2 | actual | `indiceInvertido(izq)` | `ab→{0}`, `bc→{0,1}`, `cd→{1}` |
+| 3 | tarea | `indiceInvertido(der)` | `xy→{0,1}`, `cd→{1}`: posiciones **dentro de `der`** |
+| 4 | tarea | `desplazar(..., 2)` | `xy→{2,3}`, `cd→{3}`: posiciones en el corpus |
+| 5 | actual | `join` y `fusionar(iIzq, iDer)` | `ab→{0}`, `bc→{0,1}`, `cd→{1,3}`, `xy→{2,3}` |
+
+El paso 4 es el que no se puede omitir. `der` es un vector que empieza en la posición 0, así que en el paso 3 los documentos 2 y 3 del corpus aparecen como 0 y 1. Sin el desplazamiento, la fusión diría `xy→{0,1}`, como si `xy` estuviera en los documentos 0 y 1. Ese error no lo detecta el tipo `Indice`. El resultado del paso 5 es idéntico al de la sección 3.1.
+
+```mermaid
+flowchart TD
+    A["indiceInvertidoPar(hs)<br/>mitad = 2"] -->|"hilo actual"| B["indiceInvertido(H0, H1)<br/>ab→{0} bc→{0,1} cd→{1}"]
+    A -->|"task"| C["indiceInvertido(H2, H3)<br/>xy→{0,1} cd→{1}"]
+    C --> D["desplazar(+2)<br/>xy→{2,3} cd→{3}"]
+    B --> E["fusionar"]
+    D --> E
+    E --> F["ab→{0} bc→{0,1} cd→{1,3} xy→{2,3}"]
+```
 
 =======================================================================
 ## 4. `ranking`, `detectarDirecto`, `detectarConIndice` y sus versiones paralelas

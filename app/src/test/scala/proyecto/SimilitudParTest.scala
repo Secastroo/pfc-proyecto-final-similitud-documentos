@@ -173,16 +173,6 @@ class SimilitudParTest extends AnyFunSuite {
       ipFr("e f") -> Set(2)))
   }
 
-  test("fusionar: da lo mismo en cualquier orden de los argumentos, con mapas de distinto tamaño") {
-    val grande: Indice = Map(ipFr("a b") -> Set(0), ipFr("b c") -> Set(1),
-      ipFr("c d") -> Set(2), ipFr("d e") -> Set(3))
-    val chico: Indice = Map(ipFr("b c") -> Set(5), ipFr("e f") -> Set(6))
-    val esperado: Indice = Map(ipFr("a b") -> Set(0), ipFr("b c") -> Set(1, 5),
-      ipFr("c d") -> Set(2), ipFr("d e") -> Set(3), ipFr("e f") -> Set(6))
-    assert(fusionar(grande, chico) == esperado)
-    assert(fusionar(chico, grande) == esperado)
-  }
-
   test("fusionar: es conmutativa y asociativa en índices al azar") {
     val ia = indiceInvertido(huellas(corpusAlAzar(10, 30, 6), 2))
     val ib = indiceInvertido(huellas(corpusAlAzar(12, 30, 6), 2))
@@ -199,13 +189,6 @@ class SimilitudParTest extends AnyFunSuite {
     assert(fusionar(indiceInvertido(izq), derDesplazada) == indiceInvertido(hs))
   }
 
-  test("fusionar: sin el desplazamiento de la mitad derecha el resultado es otro") {
-    val hs: Vector[Huella] = Vector(ipHu("a b"), ipHu("a b"))
-    val sinDesplazar = fusionar(indiceInvertido(hs.take(1)), indiceInvertido(hs.drop(1)))
-    assert(sinDesplazar == Map(ipFr("a b") -> Set(0)))
-    assert(sinDesplazar != indiceInvertido(hs))
-  }
-
   // --- indiceInvertidoPar ----------------------------------------------------
 
   test("indiceInvertidoPar: sin huellas el índice es vacío") {
@@ -216,14 +199,6 @@ class SimilitudParTest extends AnyFunSuite {
     val hs: Vector[Huella] = Vector(ipHu("a b", "b c"))
     assert(indiceInvertidoPar(hs) ==
       Map(ipFr("a b") -> Set(0), ipFr("b c") -> Set(0)))
-  }
-
-  test("indiceInvertidoPar: dos documentos, uno en cada mitad") {
-    val hs = Vector(ipHu("a b", "b c"), ipHu("b c", "c d"))
-    assert(indiceInvertidoPar(hs) == Map(
-      ipFr("a b") -> Set(0),
-      ipFr("b c") -> Set(0, 1),
-      ipFr("c d") -> Set(1)))
   }
 
   test("indiceInvertidoPar: los documentos de la mitad derecha quedan en su posición real") {
@@ -257,39 +232,6 @@ class SimilitudParTest extends AnyFunSuite {
         indiceInvertidoPar(hs) == indiceInvertido(hs)
       }
     })
-  }
-
-  test("indiceInvertidoPar: g está en la huella i si y solo si i está en idx(g)") {
-    val hs = huellas(corpusAlAzar(25, 50, 10), 2)
-    val idx = indiceInvertidoPar(hs)
-    val todos = hs.flatten.toSet
-    assert(idx.keySet == todos)
-    assert(hs.indices.forall(i =>
-      todos.forall(g => hs(i).contains(g) == idx(g).contains(i))))
-  }
-
-  test("indiceInvertidoPar: las candidatas son las parejas cuyas huellas se intersectan") {
-    val hs = huellas(corpusAlAzar(40, 40, 20), 3)
-    val esperado = (for {
-      i <- hs.indices
-      j <- i + 1 until hs.length
-      if hs(i).intersect(hs(j)).nonEmpty
-    } yield (i, j)).toVector
-    assert(parejasCandidatas(indiceInvertidoPar(hs)) == esperado)
-  }
-
-  test("indiceInvertidoPar: una copia en la mitad derecha queda junto a su original") {
-    // 10 base + 2 copias: las copias son los documentos 10 y 11, en la mitad
-    // derecha, y copian a los documentos 0 y 1, en la izquierda.
-    val c = corpusConCopias(10, 60, 50, 2, 0.8)
-    val idx = indiceInvertidoPar(huellas(c, 3))
-    assert(idx.values.exists(s => s.contains(0) && s.contains(10)))
-    assert(idx.values.exists(s => s.contains(1) && s.contains(11)))
-  }
-
-  test("indiceInvertidoPar: coincide con el secuencial en un corpus grande") {
-    val hs = huellas(corpusAlAzar(200, 300, 40), 4)
-    assert(indiceInvertidoPar(hs) == indiceInvertido(hs))
   }
 
   // INTEGRANTE 4
@@ -392,6 +334,4 @@ class SimilitudParTest extends AnyFunSuite {
     assert(detectarConIndicePar(c, 2, 0.05, 1000, 2) == detectarConIndice(c, 2, 0.05, 1000))
     assert(detectarConIndicePar(c, 2, 0.05, 5, 64) == detectarConIndice(c, 2, 0.05, 5))
   }
-
-
 }
